@@ -159,6 +159,9 @@ the test rounds (a check), and extrapolation (cpu-bound or memory-bound left
 out; not a criterion). Tuned settings are chosen without the held-out
 workload. A new variant is a feature function of a few lines.
 
+`train.py`, `lab_eval.py` and `experiment.py` take `--truth kepler` (default,
+`truth.csv`) or `--truth rapl` (`truth-rapl.csv`, see below).
+
 `lab_eval.py` predicts with `powermodel.at()` and scores with
 `tools/score.py`'s `metrics()`, so its numbers are the ones the hand-in path
 gives. `lab_fetch.py` reads the tuning profile from the data (clean-room pins
@@ -215,29 +218,57 @@ Keep `coef.json` for the course snapshots: they look like a different CPU
 configuration (sut-02 idles at 33 W and never sleeps, like the lab's
 clean-room profile), and there the default-profile fit is worse.
 
-## Cache-miss variant (2026-11-17)
+## Cache-miss model (2026-11-29)
 
 `coef-perf.json` adds `miss_gbps`, last-level cache misses x 64 bytes per
-second from node-exporter's perf collector, as a stand-in for memory traffic:
+second from node-exporter's perf collector, as a stand-in for memory traffic,
+and gives DRAM its own awake scale:
 
 ```text
-package = max(0, 21.31 + 28.87 * r + 19.06 * awake + 1.56 * miss_gbps)
-dram    = max(0,  3.84 +  2.68 * awake + 1.36 * miss_gbps)
+awake(s)  = 1 - exp(-r / s)
+package   = max(0, 19.87 + 23.61 * r + 24.93 * awake(0.1)   + 1.31 * miss_gbps)
+dram      = max(0, -0.34 +              6.41 * awake(0.009) + 1.44 * miss_gbps)
 ```
 
-Fitted on cpu/memory/io-bound of
-[`snapshots/lab-1117-perf`](../snapshots/lab-1117-perf/README.md) (sut-01)
-and round 1 of [`snapshots/lab-1117-sut02-perf`](../snapshots/lab-1117-sut02-perf/README.md)
-(sut-02, including the sqlite app):
-`train.py --select "tuning=default perf=yes role=train" --perf`. On the test
-rounds of both machines it scores 3.49 W package / 1.32 W DRAM MAE; fitted on
-sut-01 alone it already transferred to sut-02 at 3.69 / 1.64 W, against
-7.94 / 3.54 W for the CPU-only model. It needs `node_perf_cache_misses_total`
-(`tools/lab_repeat.sh --perf` turns the collector on); without it offline mode
-stops with a message and online mode answers 503. It is reproduced by
-`train.py --select "tuning=default perf=yes role=train" --perf`, which leaves
-the locked mixed job out. The collector itself raises idle power by
-about 2 W, so only use this file where it runs.
+With scale 0.009, DRAM's awake term is close to an on/off switch: DRAM leaves
+self-refresh as soon as anything runs. Package keeps the gradual 0.1. A zone's
+`awake_scale` in a coefficient file overrides `AWAKE_SCALE` for that zone in
+`powermodel.predict()`; files without one use 0.1.
+
+Labels come from node-exporter's RAPL counters (`truth-rapl.csv`), not Kepler:
+our lab's Kepler updates its watts only every 20 s, while the course
+snapshots' Kepler and the RAPL counters change every 10 s. Kepler is RAPL
+averaged (the mean difference is 0.00 W), so this only fixes the timing.
+node-exporter reads RAPL only as root, so `truth-rapl.csv` exists for runs
+with `--perf`; `tools/lab_fetch.py` writes it for those.
+
+Reproduce it with
+
+    .venv/bin/python python/train.py --select "tuning=default perf=yes role=train" \
+        --perf --truth rapl --awake-scale dram=0.009
+
+on the cpu/memory/io jobs of [`lab-1117-perf`](../snapshots/lab-1117-perf/README.md)
+and sqlite round 1 (sut-01), and round 1 of
+[`lab-1117-sut02-perf`](../snapshots/lab-1117-sut02-perf/README.md) (sut-02).
+MAE package / DRAM against the RAPL truth (`tools/lab_eval.py --truth rapl`):
+
+| | previous coef-perf.json (Kepler labels, scale 0.1) | this model |
+| --- | --- | --- |
+| test rounds | 2.80 / 1.28 W | 2.47 / 0.99 W |
+| test rounds, scored against Kepler | 3.49 / 1.32 W | 3.34 / 1.21 W |
+| mixed (locked) | 2.72 / 1.18 W | 2.35 / 0.94 W |
+
+Training on RAPL labels improved package, and the awake scale 0.009 improved
+DRAM. Giving package the same 0.009 made it worse on the test rounds and on
+mixed (4.03 W), so package keeps 0.1. Averaging inputs over 2-3 steps had
+looked better against Kepler labels, but only because it imitated Kepler's
+20 s cadence; against the RAPL labels it is worse (`tools/experiment.py
+--truth rapl`).
+
+It needs `node_perf_cache_misses_total` (`tools/lab_repeat.sh --perf` turns
+the collector on); without it offline mode stops with a message and online
+mode answers 503. The collector itself raises idle power by about 2 W, so only
+use this file where it runs.
 
 ## Current trained baseline (2026-11-03)
 

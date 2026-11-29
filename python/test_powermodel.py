@@ -99,6 +99,16 @@ class CPUModelTests(unittest.TestCase):
         self.assertIsNone(pm.at(perf, cpu, {}, 10, 10))
         self.assertEqual(pm.at(plain, cpu, {}, 10, 10)["dram"][0], 1)
 
+    def test_a_coefficient_file_can_carry_its_own_awake_scale(self):
+        x = pm.features(samples(user=0.2), samples(), 10)  # ratio 0.02
+        fixed = {"dram": {"intercept": 0, "weights": {"awake": 1}}}
+        own = {"package": {"intercept": 0, "weights": {"awake": 1}, "awake_scale": 0.01},
+               "dram": {"intercept": 0, "weights": {"awake": 1}}}
+        self.assertAlmostEqual(pm.predict(fixed, x, {}, 0)["dram"][0], 1 - math.exp(-0.02 / pm.AWAKE_SCALE))
+        rows = pm.predict(own, x, {}, 0)
+        self.assertAlmostEqual(rows["package"][0], 1 - math.exp(-2))
+        self.assertAlmostEqual(rows["dram"][0], 1 - math.exp(-0.02 / pm.AWAKE_SCALE))  # not leaked from package
+
     def test_coef_file_comes_from_flag_or_env(self):
         seen = []
         with patch.object(pm, "offline", side_effect=lambda a: seen.append(a.coef)), \

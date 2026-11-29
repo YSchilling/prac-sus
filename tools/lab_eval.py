@@ -76,6 +76,8 @@ def main():
     ap.add_argument("--phases", action="store_true", help="add a row per phase (needs windows.csv)")
     ap.add_argument("--csv", help="also write every row to this file")
     ap.add_argument("--step", type=int, default=10)
+    ap.add_argument("--truth", choices=list(labdata.TRUTH), default="kepler",
+                    help="score against kepler (truth.csv, default) or rapl (truth-rapl.csv)")
     a = ap.parse_args()
 
     sel = labdata.parse_select(a.select)
@@ -95,7 +97,7 @@ def main():
         for u in units:
             key = (u["snapshot"], u["node"])
             if key not in truth_cache:
-                truth_cache[key] = labdata.truth(*key)
+                truth_cache[key] = labdata.truth(*key, a.truth)
             y = truth_cache[key]
             preds = predict_unit(u, urls[u["snapshot"]], coefs, a.step)
             phases = phase_windows(*key).get((u["job"], u["round"]), []) if a.phases else []

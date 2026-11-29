@@ -1,17 +1,18 @@
 {
   "package": {
-    "intercept": 21.313493,
+    "intercept": 19.873589,
     "weights": {
-      "ratio": 28.86768,
-      "awake": 19.055493,
-      "miss_gbps": 1.56105
+      "ratio": 23.60616,
+      "awake": 24.927069,
+      "miss_gbps": 1.308728
     }
   },
   "dram": {
-    "intercept": 3.835876,
+    "intercept": -0.341072,
     "weights": {
-      "awake": 2.678027,
-      "miss_gbps": 1.361498
-    }
+      "awake": 6.407611,
+      "miss_gbps": 1.443002
+    },
+    "awake_scale": 0.009
   }
 }

@@ -142,7 +142,7 @@ def features(now, prev, step):
     capacity = max(len(modes) * step, user + kernel)
     ratio = (user + kernel) / capacity
     return {"user_ratio": user / capacity, "kernel_ratio": kernel / capacity,
-            "ratio": ratio, "awake": 1 - math.exp(-ratio / AWAKE_SCALE)}
+            "ratio": ratio, "awake": awake(ratio)}
 
 
 def load_coef(path=COEF_FILE):
@@ -150,12 +150,18 @@ def load_coef(path=COEF_FILE):
         return json.load(f)
 
 
+def awake(ratio, scale=AWAKE_SCALE):
+    return 1 - math.exp(-ratio / scale)
+
+
 def predict(coef, x, pods, busy_seconds):
     """Linear model per zone; Kepler's split: active = node x ratio,
-    pod = active x pod_cpu / node_cpu."""
+    pod = active x pod_cpu / node_cpu. A zone's "awake_scale", if its
+    coefficient file has one, replaces AWAKE_SCALE for its awake feature."""
     rows = {}
     for zone, c in coef.items():
-        node = max(c["intercept"] + sum(w * x[f] for f, w in c["weights"].items()), 0.0)
+        xz = {**x, "awake": awake(x["ratio"], c["awake_scale"])} if "awake_scale" in c else x
+        node = max(c["intercept"] + sum(w * xz[f] for f, w in c["weights"].items()), 0.0)
         active = node * x["ratio"]
         share = {p: active * min(s / busy_seconds, 1.0) if busy_seconds > 0 else 0.0
                  for p, s in pods.items()}

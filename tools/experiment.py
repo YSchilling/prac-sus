@@ -49,8 +49,10 @@ WORKLOAD = {"cpu-bound": "cpu", "memory-bound": "memory", "io-bound": "io", "mix
 
 # ---------- data ----------
 
-def load_jobs(select, step):
-    """[{unit fields, steps: [{ts, ratio, miss_gbps, y: {zone: W}}]}] in time order."""
+def load_jobs(select, step, truth_source="kepler"):
+    """[{unit fields, steps: [{ts, ratio, miss_gbps, y: {zone: W}}]}] in time order.
+    truth_source kepler reads truth.csv (Kepler, what the course scores against),
+    rapl reads truth-rapl.csv (node-exporter's RAPL counters, tools/make_truth.py)."""
     units = [u for u in labdata.units(select) if u["role"] in ("train", "test")]
     if not units:
         sys.exit(f"--select {select!r} matches no train or test jobs")
@@ -59,9 +61,9 @@ def load_jobs(select, step):
         truth = {}
         for u in units:
             key = (u["snapshot"], u["node"])
-            y = truth.setdefault(key, labdata.truth(*key))
             a = SimpleNamespace(prometheus=urls[u["snapshot"]], node=u["node"], step=step)
             grid = labdata.grid(u["snapshot"], u["start"], u["end"], step)
+            y = truth.setdefault(key, labdata.truth(*key, truth_source))
             cpu, _ = pm.fetch(a, grid.start - step, u["end"])
             misses = pm.fetch_misses(a, grid.start - step, u["end"])
             steps = []
@@ -100,15 +102,16 @@ def make_features(scale=pm.AWAKE_SCALE, smooth=1):
 VARIANTS = {
     "baseline": {"about": "current coef-perf.json form: ratio, awake (scale 0.1), cache misses, one step",
                  "features": make_features()},
-    "smooth2": {"about": "trailing mean of ratio and cache misses over 2 steps (20 s)",
-                "features": make_features(smooth=2)},
-    "smooth3": {"about": "trailing mean of ratio and cache misses over 3 steps (30 s)",
-                "features": make_features(smooth=3)},
     "awake-fit": {"about": "awake scale chosen on the realistic held-out workloads of the training data",
                   "features": None, "smooth": 1},  # filled in by fit_awake_scale()
-    "smooth2+awake-fit": {"about": "smooth2 and a fitted awake scale together", "features": None, "smooth": 2},
 }
-TUNED = {"awake-fit", "smooth2+awake-fit"}
+# smoothK: trailing mean of ratio and cache misses over K steps; smoothK+awake-fit adds
+# a fitted awake scale. K = 2..10 (20 s to 100 s).
+for k in range(2, 11):
+    VARIANTS[f"smooth{k}"] = {"about": f"trailing mean of ratio and cache misses over {k} steps ({10 * k} s)",
+                              "features": make_features(smooth=k)}
+    VARIANTS[f"smooth{k}+awake-fit"] = {"about": f"smooth{k} and a fitted awake scale together", "features": None, "smooth": k}
+TUNED = {n for n, v in VARIANTS.items() if v["features"] is None}
 ZONE_FEATURES = pm.PERF_ZONE_FEATURES
 
 
@@ -162,7 +165,7 @@ def fit_awake_scale(jobs, extrapolation, smooth=1):
     """The scale with the lowest realistic held-out MAE (package + DRAM)
     among the given jobs' training workloads."""
     best = None
-    for scale in np.geomspace(0.01, 0.5, 30):
+    for scale in np.geomspace(0.002, 0.5, 40):
         res = lowo(jobs, make_features(scale=float(scale), smooth=smooth), extrapolation)
         err = res[("realistic", "package")][1] + res[("realistic", "dram")][1]
         if best is None or err < best[0]:
@@ -177,12 +180,14 @@ def main():
     ap.add_argument("--step", type=int, default=10)
     ap.add_argument("--extrapolation", default="cpu,memory",
                     help="held-out workloads that only show extrapolation (default cpu,memory)")
+    ap.add_argument("--truth", choices=["kepler", "rapl"], default="kepler",
+                    help="ground truth: kepler (truth.csv, default; what the course scores) or rapl (truth-rapl.csv)")
     ap.add_argument("--csv", help="write every result row here")
     ap.add_argument("--steps", help="write test-step predictions of every variant here")
     a = ap.parse_args()
 
     print("loading data:", file=sys.stderr)
-    jobs = load_jobs(a.select, a.step)
+    jobs = load_jobs(a.select, a.step, a.truth)
     extrap = set(a.extrapolation.split(",")) if a.extrapolation else set()
     for name in TUNED & set(a.variants):
         sm = VARIANTS[name]["smooth"]
