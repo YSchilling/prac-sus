@@ -1,0 +1,6 @@
+2026-11-29T15:06:50Z start rounds=1 jobs=workloads/image-app.yaml node=cp-01 perf=1
+2026-11-29T15:06:52Z perf collector on (cpus 0-19)
+2026-11-29T15:07:22Z round=1 job=image-app apply
+2026-11-29T15:14:04Z round=1 job=image-app complete
+2026-11-29T15:15:06Z captured in-cluster Prometheus snapshot 20261129T151504Z-597fb684a584485e
+2026-11-29T15:15:06Z done
