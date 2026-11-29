@@ -102,12 +102,18 @@ def units(select=None, registry=None):
     return out
 
 
-def truth(snapshot, node):
-    """{(ts, zone): watts} from a snapshot's truth.csv."""
+# Ground truth sources: Kepler (truth.csv, what the course scores against) or
+# node-exporter's RAPL counters (truth-rapl.csv, tools/make_truth.py --source rapl).
+TRUTH = {"kepler": ("truth.csv", "kepler_node_cpu_watts"), "rapl": ("truth-rapl.csv", "rapl_node_watts")}
+
+
+def truth(snapshot, node, source="kepler"):
+    """{(ts, zone): watts} from a snapshot's truth.csv or truth-rapl.csv."""
+    name, metric = TRUTH[source]
     out = {}
-    with open(os.path.join(SNAPSHOTS, snapshot, "truth.csv"), newline="") as f:
+    with open(os.path.join(SNAPSHOTS, snapshot, name), newline="") as f:
         for r in csv.DictReader(f):
-            if r["metric"] == "kepler_node_cpu_watts" and r["node"] == node:
+            if r["metric"] == metric and r["node"] == node:
                 out[(int(r["ts"]), r["zone"])] = float(r["value"])
     return out
 

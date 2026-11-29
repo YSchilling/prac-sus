@@ -10,6 +10,13 @@ read it unchanged: kepler_node_cpu_watts per zone and kepler_pod_cpu_watts
 per pod, sampled on a --step grid that starts at the range start. Kepler on
 the SUT reads RAPL directly, so these are the measured watts. span.txt gets
 the range, which train.py and powermodel.py --range use as the window.
+
+--source rapl writes truth-rapl.csv instead: rapl_node_watts per zone from
+node-exporter's RAPL energy counters (node_rapl_{package,dram}_joules_total),
+the energy of each step divided by its length. It covers the same window as
+the model's CPU and cache-miss counters (same scrape) and changes every step,
+while our lab's Kepler only updates every 20 s; the course snapshots' Kepler
+updates every 10 s, like these counters. It leaves span.txt alone if present.
 """
 import argparse
 import csv
@@ -43,10 +50,14 @@ def main():
     p.add_argument("--node", action="append", required=True, help="node_name label; repeatable")
     p.add_argument("--range", required=True, help="RFC3339..RFC3339")
     p.add_argument("--step", type=int, default=10)
+    p.add_argument("--source", choices=["kepler", "rapl"], default="kepler",
+                   help="kepler: truth.csv from Kepler (default); rapl: truth-rapl.csv from node-exporter's RAPL counters")
     p.add_argument("snapshot", help="snapshot directory to write truth.csv and span.txt into")
     a = p.parse_args()
 
     start, end = (ts(s) for s in a.range.split(".."))
+    if a.source == "rapl":
+        return write_rapl(a, start, end)
     rows = []
     for node in a.node:
         for labels, values in series(a.prometheus, f'kepler_node_cpu_watts{{node_name="{node}"}}',
@@ -70,6 +81,33 @@ def main():
         f.write(a.range + "\n")
     steps = len({r[0] for r in rows})
     print(f"wrote {len(rows)} rows over {steps} steps to {a.snapshot}/truth.csv and span.txt")
+
+
+def write_rapl(a, start, end):
+    rows = []
+    for node in a.node:
+        for zone in ("package", "dram"):
+            got = series(a.prometheus, f'node_rapl_{zone}_joules_total{{node="{node}"}}', start - a.step, end, a.step)
+            if not got:
+                raise SystemExit(f"no node_rapl_{zone}_joules_total for node={node} in {a.range}")
+            by_ts = {}
+            for _, values in got:  # one series per RAPL domain index; summed
+                for t, v in values:
+                    by_ts.setdefault(t, []).append(v)
+            for t in range(start, end + 1, a.step):
+                now, prev = by_ts.get(t), by_ts.get(t - a.step)
+                if now and prev and len(now) == len(prev) == len(got) and all(x >= y for x, y in zip(now, prev)):
+                    rows.append((t, "rapl_node_watts", node, zone, "", "", "", (sum(now) - sum(prev)) / a.step))
+    rows.sort(key=lambda r: (r[0], r[2], r[3]))
+    with open(os.path.join(a.snapshot, "truth-rapl.csv"), "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(COLUMNS)
+        w.writerows(rows)
+    span = os.path.join(a.snapshot, "span.txt")
+    if not os.path.exists(span):
+        with open(span, "w") as f:
+            f.write(a.range + "\n")
+    print(f"wrote {len(rows)} rows over {len({r[0] for r in rows})} steps to {a.snapshot}/truth-rapl.csv")
 
 
 if __name__ == "__main__":

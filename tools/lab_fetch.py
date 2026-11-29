@@ -97,6 +97,9 @@ def main():
     with labdata.serve([a.name]) as urls:
         url = urls[a.name]
         sh(sys.executable, os.path.join(HERE, "make_truth.py"), "--prometheus", url, "--node", node, "--range", rng, dest)
+        if perf == "yes":  # node-exporter reads RAPL only as root, which --perf gives it
+            sh(sys.executable, os.path.join(HERE, "make_truth.py"), "--source", "rapl", "--prometheus", url,
+               "--node", node, "--range", rng, dest)
         lo, hi = labdata.ts(starts[0]), labdata.ts(end)
         freq = query_range(url, f'node_cpu_scaling_frequency_hertz{{node="{node}"}}', lo, hi, 60)
     if not freq:
