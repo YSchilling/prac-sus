@@ -1,0 +1,7 @@
+run,node,phase,start,end
+image-app/r1,sut-01,idle,2026-11-29T15:07:47Z,2026-11-29T15:08:27Z
+image-app/r1,sut-01,thumbnail-1,2026-11-29T15:08:47Z,2026-11-29T15:09:58Z
+image-app/r1,sut-01,gallery-1,2026-11-29T15:10:18Z,2026-11-29T15:11:28Z
+image-app/r1,sut-01,gallery-4,2026-11-29T15:11:48Z,2026-11-29T15:12:58Z
+image-app/r1,sut-01,idle-2,2026-11-29T15:13:18Z,2026-11-29T15:13:58Z
+image-app/r1,sut-01,verify,2026-11-29T15:14:00Z,2026-11-29T15:14:01Z
