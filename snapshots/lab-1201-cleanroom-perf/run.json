@@ -1,0 +1,37 @@
+{
+  "snapshot": "lab-1201-cleanroom-perf",
+  "fetched_from": "lab:lab-runs/20261201-1259/",
+  "node": "sut-02",
+  "cp": "cp-02",
+  "tuning": "clean-room",
+  "tuning_detected_from": "every core at 2.20 GHz for the whole run",
+  "perf": "yes",
+  "range": "2026-12-01T13:00:20Z..2026-12-01T14:19:12Z",
+  "jobs": [
+    {
+      "job": "cpu-bound",
+      "round": 1,
+      "start": "2026-12-01T13:00:20Z",
+      "end": "2026-12-01T13:17:26Z"
+    },
+    {
+      "job": "memory-bound",
+      "round": 1,
+      "start": "2026-12-01T13:18:26Z",
+      "end": "2026-12-01T13:37:13Z"
+    },
+    {
+      "job": "io-bound",
+      "round": 1,
+      "start": "2026-12-01T13:38:13Z",
+      "end": "2026-12-01T13:53:40Z"
+    },
+    {
+      "job": "sqlite-app",
+      "round": 1,
+      "start": "2026-12-01T13:54:40Z",
+      "end": "2026-12-01T14:18:08Z"
+    }
+  ],
+  "fetched_at": "2026-12-01T14:20:23Z"
+}
