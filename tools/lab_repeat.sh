@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
 # Run workload Jobs back to back for several rounds, on a lab cp node.
 #
-#   scp -r workloads tools/lab_repeat.sh lab:prac-sus/
-#   ssh cp-0x 'nohup setsid prac-sus/lab_repeat.sh [--perf] 4 prac-sus/workloads/cpu-bound.yaml \
+#   scp -r workloads tools lab:prac-sus/
+#   ssh cp-0x 'nohup setsid bash prac-sus/tools/lab_repeat.sh [--perf] 4 prac-sus/workloads/cpu-bound.yaml \
 #       prac-sus/workloads/memory-bound.yaml >/dev/null 2>&1 &'
+#
+# The whole procedure, from booking to training data: docs/lab-runbook.md.
 #
 # Runs on the cp node so it survives our own network drops. Everything goes
 # to ~/lab-runs/<UTC start>/, which is the ZFS home and outlives the booking:
 #   runs.log            one line per Job start/end, with UTC times
 #   r<N>-<job>.log      the Job's own log (its step timestamps)
+#
+# A Job with a prac-sus/app annotation (workloads/hotel-reservation.yaml)
+# gets that application deployed before each round and deleted after it.
+#
 #   prometheus.tar.gz   TSDB snapshot of the in-cluster Prometheus, taken
 #                       after the last round (it is wiped when the slot ends)
 #
@@ -62,7 +68,26 @@ fi
 for r in $(seq 1 "$rounds"); do
   for m in "$@"; do
     name=$(kubectl create --dry-run=client -o jsonpath='{.metadata.name}' -f "$m")
+    # A Job that drives an application (load generator) names the app's
+    # manifest in its prac-sus/app annotation, relative to the Job file. The
+    # app is deployed fresh before the Job and deleted after it, outside the
+    # apply..complete window, so it never overlaps another Job.
+    app=$(kubectl create --dry-run=client -o jsonpath='{.metadata.annotations.prac-sus/app}' -f "$m")
+    [[ -n $app ]] && app=$(dirname "$m")/$app
     kubectl delete job "$name" --ignore-not-found --wait >/dev/null
+    if [[ -n $app ]]; then
+      log "round=$r job=$name app-deploy $app"
+      ns=$(kubectl apply -f "$app" -o name | sed -n 's#^namespace/##p' | head -n 1)
+      if [[ -n $ns ]] && kubectl -n "$ns" wait deploy --all --for=condition=available --timeout=15m >/dev/null; then
+        log "round=$r job=$name app-ready"
+      else
+        log "round=$r job=$name app-ready FAILED, skipping the Job"
+        kubectl -n "$ns" get pods >"$out/r$r-$name-app.log" 2>&1
+        kubectl delete -f "$app" --wait --timeout=10m >/dev/null
+        continue
+      fi
+      sleep 30  # let deployment activity settle before the Job starts
+    fi
     log "round=$r job=$name apply"
     kubectl apply -f "$m" >/dev/null
     if kubectl wait --for=condition=complete "job/$name" --timeout=40m >/dev/null; then
@@ -71,6 +96,10 @@ for r in $(seq 1 "$rounds"); do
       log "round=$r job=$name FAILED or timed out"
     fi
     kubectl logs "job/$name" >"$out/r$r-$name.log" 2>&1
+    if [[ -n $app ]]; then
+      kubectl delete -f "$app" --wait --timeout=10m >/dev/null
+      log "round=$r job=$name app-deleted"
+    fi
     sleep 60  # let the SUT settle back to idle between Jobs
   done
 done

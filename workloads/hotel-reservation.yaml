@@ -1,0 +1,71 @@
+# Hotel Reservation (DeathStarBench), a multi-tier web app, under a stepped
+# request rate. See workloads/hotel-reservation/README.md.
+#
+#   app (on the SUT)     hotel-reservation/app.yaml: 10 Go services, 8 MongoDB,
+#                        4 memcached, consul, jaeger; tools/lab_repeat.sh
+#                        deploys it before each round and deletes it after
+#   load (on the cp)     this Job: wrk2 at a constant request rate per phase
+#
+#   warmup               30 s   200 req/s, fills caches (not for training)
+#   idle                 60 s   app running, no requests
+#   rate=50 ... 2500     90 s each: 50, 100, 250, 500, 1000, 1500, 2500 req/s
+#   rate=500 writes=20   90 s   20% logins and reservations instead of 1%
+#   idle                 60 s
+# About 15 minutes, plus 1-3 minutes to deploy the app. Mix as upstream:
+# 60% hotel searches, 39% recommendations, 1% logins and reservations.
+#
+# The load generator runs on the control-plane node, so only the app's work
+# lands on the measured machine, as it would with real users on the network.
+#
+# Images come from the lab registry; see the README for building and
+# mirroring them. Bump tags for every change: IfNotPresent keeps a cached
+# copy of a tag.
+#
+#   bash tools/lab_repeat.sh --perf 1 workloads/hotel-reservation.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: hotel-reservation
+  annotations:
+    # Deployed before and deleted after each round by tools/lab_repeat.sh,
+    # relative to this file.
+    prac-sus/app: hotel-reservation/app.yaml
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 1800
+  template:
+    metadata:
+      labels:
+        app: hotel-reservation-loadgen
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      nodeSelector:
+        node-role.kubernetes.io/control-plane: ""
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+      containers:
+        - name: loadgen
+          image: registry.lab:5010/prac-sus/hotel-loadgen:6ecb097-v1
+          imagePullPolicy: IfNotPresent
+          args: ["full"]
+          env:
+            - name: TARGET
+              value: http://frontend.hotel-res:5000
+          resources:
+            requests:
+              cpu: "2"
+              memory: 256Mi
+            limits:
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
