@@ -218,7 +218,50 @@ Keep `coef.json` for the course snapshots: they look like a different CPU
 configuration (sut-02 idles at 33 W and never sleeps, like the lab's
 clean-room profile), and there the default-profile fit is worse.
 
+## Cache-miss + disk model (2026-12-01)
+
+`coef-perf.json` now also uses the disk (`train.py --disk`): `disk_busy` is
+the share of the step a disk was busy (`node_disk_io_time_seconds_total`, the
+io time in `/proc/diskstats`, summed over disks without `dm-*`, capped at 1).
+A VM sees it for its own virtual disk.
+
+```text
+awake(s)  = 1 - exp(-r / s)
+disk_idle = disk_busy * (1 - awake(0.1))
+package   = max(0, 17.74 + 24.33 * r + 26.56 * awake(0.1)   + 1.34 * miss_gbps + 9.90 * disk_idle)
+dram      = max(0, -0.42 +              6.11 * awake(0.009) + 1.49 * miss_gbps + 1.73 * disk_busy)
+```
+
+Why: the 29 Nov model predicted every idle phase 1-4.6 W too high and the
+sqlite app's light load too low, at the same 1 % CPU. Disk I/O wakes the
+cores and uncore for interrupts and transfers, which costs package power
+mainly when the CPU would otherwise sleep, hence `disk_idle`; every transfer
+also passes through DRAM, hence plain `disk_busy`. Context switches,
+interrupts, bytes written and I/O pressure helped far less. Plain `disk_busy`
+for package made mixed worse (disk and CPU busy together), the `1 - awake`
+factor fixes that.
+
+    .venv/bin/python python/train.py --select "tuning=default perf=yes role=train" \
+        --perf --disk --truth rapl --awake-scale dram=0.009 --holdout job
+
+Same training data as the 29 Nov model. MAE package / DRAM against RAPL
+(`tools/lab_eval.py --truth rapl`):
+
+| | 29 Nov model | this model |
+| --- | --- | --- |
+| test rounds (incl. lab-1129-matrix-sut01, lab-1201-kepler10) | 2.48 / 0.91 W | 1.86 / 0.80 W |
+| idle phases in the test rounds, package | 2.36 W | 1.09 W |
+| each workload left out once, mean, package / DRAM | 2.89 / 0.94 W | 2.22 / 0.80 W |
+| former blind test (image app, mixed; already seen) | 2.28 / 0.86 W | 2.02 / 0.93 W |
+
+The former blind data was scored once with the 29 Nov model (1 Dec) and is no
+longer blind; the change was chosen on the test rounds and on leaving each
+workload out. DRAM on the image app is slightly worse (its writes stay in the
+page cache). In a VM, `disk_busy` reflects the virtual disk.
+
 ## Cache-miss model (2026-11-29)
+
+Superseded by the disk model above; kept for the history.
 
 `coef-perf.json` adds `miss_gbps`, last-level cache misses x 64 bytes per
 second from node-exporter's perf collector, as a stand-in for memory traffic,

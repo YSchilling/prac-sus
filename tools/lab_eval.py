@@ -54,13 +54,14 @@ def predict_unit(u, url, coefs, step):
     steps = labdata.grid(u["snapshot"], u["start"], u["end"], step)
     cpu, pods = pm.fetch(a, steps.start - step, u["end"])
     misses = pm.fetch_misses(a, steps.start - step, u["end"]) if u["perf"] == "yes" else None
+    disk = pm.fetch_disk(a, steps.start - step, u["end"]) if any(pm.needs_disk(c) for c in coefs.values()) else None
     out = {}
     for name, coef in coefs.items():
         if pm.needs_perf(coef) and misses is None:
             continue
         p = {}
         for ts in steps:
-            rows = pm.at(coef, cpu, pods, ts, step, misses)
+            rows = pm.at(coef, cpu, pods, ts, step, misses, disk)
             if rows is not None:
                 for zone, (node_w, _, _) in rows.items():
                     p[(ts, zone)] = node_w

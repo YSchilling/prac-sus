@@ -99,6 +99,28 @@ class CPUModelTests(unittest.TestCase):
         self.assertIsNone(pm.at(perf, cpu, {}, 10, 10))
         self.assertEqual(pm.at(plain, cpu, {}, 10, 10)["dram"][0], 1)
 
+    def test_disk_features_count_real_disks_and_cap_at_one(self):
+        sda, dm = json.dumps({"device": "sda"}), json.dumps({"device": "dm-0"})
+        prev, now = {sda: 100.0, dm: 100.0}, {sda: 104.0, dm: 104.0}  # sda busy 4 s of 10
+        d = pm.disk_features(now, prev, 10, 0.0)
+        self.assertAlmostEqual(d["disk_busy"], 0.4)  # dm-0 repeats sda's I/O and is left out
+        self.assertAlmostEqual(d["disk_idle"], 0.4)  # an idle CPU: all of it counts
+        self.assertAlmostEqual(pm.disk_features(now, prev, 10, 0.1)["disk_idle"], 0.4 * math.exp(-1))
+        self.assertEqual(pm.disk_features({sda: 125.0}, {sda: 100.0}, 10, 0.0)["disk_busy"], 1.0)
+        self.assertIsNone(pm.disk_features({}, prev, 10, 0.0))
+        self.assertIsNone(pm.disk_features({sda: 104.0}, {json.dumps({"device": "sdb"}): 1.0}, 10, 0.0))
+
+    def test_disk_coefficients_need_disk_samples(self):
+        cpu = {0: {k: v for k, v in samples().items() if json.loads(k)["mode"] in pm.CPU_MODES},
+               10: {k: v for k, v in samples(user=2).items() if json.loads(k)["mode"] in pm.CPU_MODES}}
+        coef = {"dram": {"intercept": 1, "weights": {"awake": 0, "disk_busy": 5}}}
+        sda = json.dumps({"device": "sda"})
+        disk = {0: {sda: 0.0}, 10: {sda: 2.0}}  # busy 20 %
+        self.assertTrue(pm.needs_disk(coef))
+        self.assertFalse(pm.needs_disk({"dram": {"intercept": 1, "weights": {"awake": 0}}}))
+        self.assertAlmostEqual(pm.at(coef, cpu, {}, 10, 10, disk=disk)["dram"][0], 2)
+        self.assertIsNone(pm.at(coef, cpu, {}, 10, 10))
+
     def test_a_coefficient_file_can_carry_its_own_awake_scale(self):
         x = pm.features(samples(user=0.2), samples(), 10)  # ratio 0.02
         fixed = {"dram": {"intercept": 0, "weights": {"awake": 1}}}

@@ -48,6 +48,15 @@ COEF_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "coef.json"
 PERF_FEATURES = {"miss_gbps"}
 PERF_ZONE_FEATURES = {"package": ("ratio", "awake", "miss_gbps"), "dram": ("awake", "miss_gbps")}
 CACHE_LINE_BYTES = 64
+# Disk variant (train.py --disk), added to the zone's other features:
+# disk_busy is the share of the step a disk was busy (/proc/diskstats io time,
+# summed over disks, capped at 1), which a VM sees for its own virtual disk.
+# Disk I/O costs package power mainly by waking an otherwise idle CPU, so
+# package uses disk_idle = disk_busy x (1 - awake at AWAKE_SCALE); DRAM, which
+# every transfer passes through, uses disk_busy. Device-mapper devices (dm-*)
+# repeat the I/O of the disks under them and are left out.
+DISK_FEATURES = {"disk_busy", "disk_idle"}
+DISK_ZONE_FEATURES = {"package": ("disk_idle",), "dram": ("disk_busy",)}
 
 
 def query_range(prom, selector, start, end, step):
@@ -83,8 +92,30 @@ def fetch_misses(a, start, end):
     return query_range(a.prometheus, f'node_perf_cache_misses_total{{node="{a.node}"}}', start, end, a.step)
 
 
+def fetch_disk(a, start, end):
+    """Per-device disk io-time counters on the step grid."""
+    return query_range(a.prometheus, f'node_disk_io_time_seconds_total{{node="{a.node}"}}', start, end, a.step)
+
+
 def needs_perf(coef):
     return any(f in PERF_FEATURES for c in coef.values() for f in c["weights"])
+
+
+def needs_disk(coef):
+    return any(f in DISK_FEATURES for c in coef.values() for f in c["weights"])
+
+
+def disk_features(now, prev, step, ratio):
+    """{"disk_busy", "disk_idle"} from per-device io-time counters, or None if
+    a device is missing or a counter is not finite. A reset counts as zero."""
+    now = {k: v for k, v in now.items() if not json.loads(k).get("device", "").startswith("dm-")}
+    prev = {k: v for k, v in prev.items() if not json.loads(k).get("device", "").startswith("dm-")}
+    if not now or now.keys() != prev.keys():
+        return None
+    if not all(math.isfinite(v) for v in (*now.values(), *prev.values())):
+        return None
+    busy = min(counter_delta(now, prev) / step, 1.0)
+    return {"disk_busy": busy, "disk_idle": busy * (1 - awake(ratio))}
 
 
 def miss_features(now, prev, step):
@@ -169,9 +200,10 @@ def predict(coef, x, pods, busy_seconds):
     return rows
 
 
-def at(coef, cpu, pods, ts, step, misses=None):
+def at(coef, cpu, pods, ts, step, misses=None, disk=None):
     """{zone: (node_w, active_w, {pod: w})} at ts, or None on a gap.
-    misses (fetch_misses) is needed only by a coefficient file that uses it."""
+    misses (fetch_misses) and disk (fetch_disk) are needed only by a
+    coefficient file that uses them."""
     now, prev = cpu.get(ts, {}), cpu.get(ts - step, {})
     x = features(now, prev, step)
     if x is None:
@@ -181,6 +213,11 @@ def at(coef, cpu, pods, ts, step, misses=None):
         if m is None:
             return None
         x.update(m)
+    if needs_disk(coef):
+        d = disk_features((disk or {}).get(ts, {}), (disk or {}).get(ts - step, {}), step, x["ratio"])
+        if d is None:
+            return None
+        x.update(d)
     per_pod = pod_cpu(pods.get(ts, {}), pods.get(ts - step, {}))
     return predict(coef, x, per_pod, counter_delta(now, prev))
 
@@ -199,6 +236,9 @@ def offline(a):
     if needs_perf(coef) and not misses:
         sys.exit(f"{a.coef} needs node_perf_cache_misses_total, which has no samples for node={a.node!r}: "
                  "turn on node-exporter's perf collector, or use a coefficient file without miss_gbps")
+    disk = fetch_disk(a, start, end) if needs_disk(coef) else None
+    if needs_disk(coef) and not disk:
+        sys.exit(f"{a.coef} needs node_disk_io_time_seconds_total, which has no samples for node={a.node!r}")
 
     with open(a.out, "w", newline="") as f:
         w = csv.writer(f)
@@ -206,7 +246,7 @@ def offline(a):
         n = 0
         # The first step only provides the previous sample (CONTRACT.md).
         for ts in range(start + a.step, end + 1, a.step):
-            rows = at(coef, cpu, pods, ts, a.step, misses)
+            rows = at(coef, cpu, pods, ts, a.step, misses, disk)
             if rows is None:
                 continue  # a gap: no row, and the scorer counts the miss
             for zone, (node, active, share) in rows.items():
@@ -240,12 +280,13 @@ def online(a):
             ts = int(time.time()) // a.step * a.step
             try:
                 misses = fetch_misses(a, ts - a.step, ts) if needs_perf(coef) else None
-                rows = at(coef, *fetch(a, ts - a.step, ts), ts, a.step, misses)
+                disk = fetch_disk(a, ts - a.step, ts) if needs_disk(coef) else None
+                rows = at(coef, *fetch(a, ts - a.step, ts), ts, a.step, misses, disk)
             except (OSError, RuntimeError) as e:
                 return self.send_error(503, str(e))
             if rows is None:
                 # Zero watts would be a number pretending to be an estimate.
-                return self.send_error(503, f"missing, incomplete or reset CPU or perf samples for node={a.node!r} at {ts}")
+                return self.send_error(503, f"missing, incomplete or reset CPU, perf or disk samples for node={a.node!r} at {ts}")
             body = metrics(a, rows).encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/plain; version=0.0.4")

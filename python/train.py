@@ -46,14 +46,16 @@ def truth(path, node, metric="kepler_node_cpu_watts"):
     return out
 
 
-def rows(snapshot, prom, node, step, perf=False, windows=None, truth_source="kepler"):
+def rows(snapshot, prom, node, step, perf=False, windows=None, truth_source="kepler", disk=False):
     """[(features, {zone: watts})] for every step with signals and truth.
-    perf adds miss_gbps and drops steps without cache-miss samples; windows,
+    perf adds miss_gbps and drops steps without cache-miss samples, disk does
+    the same with disk_busy and disk_idle; windows,
     [(start, end)], keeps only steps inside one of them."""
     start, end = (labdata.ts(s) for s in open(os.path.join(snapshot, "span.txt")).read().strip().split(".."))
     a = SimpleNamespace(prometheus=prom, node=node, step=step)
     cpu, _ = pm.fetch(a, start, end)
     misses = pm.fetch_misses(a, start, end) if perf else {}
+    disks = pm.fetch_disk(a, start, end) if disk else {}
     name, metric = labdata.TRUTH[truth_source]
     y = truth(os.path.join(snapshot, name), node, metric)
     out = []
@@ -65,6 +67,9 @@ def rows(snapshot, prom, node, step, perf=False, windows=None, truth_source="kep
         if x is not None and perf:
             m = pm.miss_features(misses.get(ts, {}), misses.get(ts - step, {}), step)
             x = None if m is None else {**x, **m}
+        if x is not None and disk:
+            d = pm.disk_features(disks.get(ts, {}), disks.get(ts - step, {}), step, x["ratio"])
+            x = None if d is None else {**x, **d}
         labels = {z: y[(ts, z)] for z in ZONES if (ts, z) in y}
         if x is not None and len(labels) == len(ZONES):
             out.append((x, labels))
@@ -92,7 +97,7 @@ def parse_scales(text):
     return {z: float(v) for z, v in (p.split("=") for p in text.split(","))}
 
 
-def from_registry(select, holdout, step, perf, truth_source="kepler"):
+def from_registry(select, holdout, step, perf, truth_source="kepler", disk=False):
     """{(group, node): rows} for the selected units, serving their snapshots."""
     units = labdata.units(select)
     if not units:
@@ -109,7 +114,7 @@ def from_registry(select, holdout, step, perf, truth_source="kepler"):
             mine = [u for u in units if u["snapshot"] == snap and u["node"] == node]
             for group in dict.fromkeys(u["job"] if holdout == "job" else snap for u in mine):
                 windows = [(u["start"], u["end"]) for u in mine if (u["job"] if holdout == "job" else snap) == group]
-                rs = rows(os.path.join(labdata.SNAPSHOTS, snap), urls[snap], node, step, perf, windows, truth_source)
+                rs = rows(os.path.join(labdata.SNAPSHOTS, snap), urls[snap], node, step, perf, windows, truth_source, disk)
                 data.setdefault((group, node), []).extend(rs)
                 print(f"{snap}/{node}/{group}: {len(rs)} steps", file=sys.stderr)
     return data
@@ -132,19 +137,23 @@ def main():
                          f"coefficient file; zones not named use {pm.AWAKE_SCALE}")
     ap.add_argument("--perf", action="store_true",
                     help="add the cache-miss feature (needs node_perf_cache_misses_total in every snapshot)")
+    ap.add_argument("--disk", action="store_true",
+                    help="add the disk features (powermodel.DISK_ZONE_FEATURES; node_disk_io_time_seconds_total)")
     a = ap.parse_args()
     zf = pm.PERF_ZONE_FEATURES if a.perf else pm.ZONE_FEATURES
+    if a.disk:
+        zf = {z: zf[z] + pm.DISK_ZONE_FEATURES[z] for z in zf}
     scales = parse_scales(a.awake_scale)
 
     if a.select:
-        data = from_registry(a.select, a.holdout, a.step, a.perf, a.truth)
+        data = from_registry(a.select, a.holdout, a.step, a.perf, a.truth, a.disk)
     else:
         data = {}  # (snapshot, node) -> rows
         for spec in a.snapshot:
             snapshot, _, prom = spec.partition("=")
             name = os.path.basename(snapshot.rstrip("/"))
             for node in a.nodes.split(","):
-                data[(name, node)] = rows(snapshot, prom, node, a.step, a.perf, truth_source=a.truth)
+                data[(name, node)] = rows(snapshot, prom, node, a.step, a.perf, truth_source=a.truth, disk=a.disk)
                 print(f"{name}/{node}: {len(data[(name, node)])} steps", file=sys.stderr)
 
     groups = sorted({g for g, _ in data})
