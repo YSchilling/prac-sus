@@ -120,11 +120,35 @@ def from_registry(select, holdout, step, perf, truth_source="kepler", disk=False
     return data
 
 
+def combine(a):
+    """Write {"profiles": {name: zones}, "detect": {...}} for powermodel.Profile."""
+    profiles = {}
+    for spec in a.combine:
+        name, _, path = spec.partition("=")
+        coef = pm.load_coef(path)
+        if pm.needs_profile(coef):
+            sys.exit(f"{path} already has profiles")
+        profiles[name] = coef
+    detect = {**pm.PROFILE_DETECT, "threshold": a.threshold}
+    for key in ("below", "otherwise", "fallback"):
+        if detect[key] not in profiles:
+            sys.exit(f"--combine needs a {detect[key]!r} profile (detect.{key})")
+    with open(a.out, "w") as f:
+        json.dump({"profiles": profiles, "detect": detect}, f, indent=2)
+        f.write("\n")
+    print(f"wrote {a.out}: profiles {', '.join(profiles)}; clean-room below {a.threshold} cycles per reference cycle")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument("--select", help="training data from snapshots/index.csv, e.g. \"tuning=default role=train\"")
     src.add_argument("--snapshot", action="append", metavar="DIR=PROMETHEUS_URL")
+    src.add_argument("--combine", nargs="+", metavar="PROFILE=COEF_FILE",
+                     help="instead of fitting: join trained files into one that picks a tuning profile at run "
+                          "time, e.g. default=python/coef-perf.json clean-room=python/coef-perf-cleanroom.json")
+    ap.add_argument("--threshold", type=float, default=pm.PROFILE_DETECT["threshold"],
+                    help="--combine: cycles per reference cycle below which the CPU counts as clean-room")
     ap.add_argument("--holdout", choices=["snapshot", "job"], default="snapshot",
                     help="what the held-out check leaves out in turn (--select only; default snapshot)")
     ap.add_argument("--nodes", default="sut-01,sut-02", help="--snapshot only")
@@ -140,6 +164,8 @@ def main():
     ap.add_argument("--disk", action="store_true",
                     help="add the disk features (powermodel.DISK_ZONE_FEATURES; node_disk_io_time_seconds_total)")
     a = ap.parse_args()
+    if a.combine:
+        return combine(a)
     zf = pm.PERF_ZONE_FEATURES if a.perf else pm.ZONE_FEATURES
     if a.disk:
         zf = {z: zf[z] + pm.DISK_ZONE_FEATURES[z] for z in zf}

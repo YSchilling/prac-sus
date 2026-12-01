@@ -52,16 +52,24 @@ def predict_unit(u, url, coefs, step):
     """{coef: {(ts, zone): watts}} for one job, and the truth for it."""
     a = SimpleNamespace(prometheus=url, node=u["node"], step=step)
     steps = labdata.grid(u["snapshot"], u["start"], u["end"], step)
-    cpu, pods = pm.fetch(a, steps.start - step, u["end"])
-    misses = pm.fetch_misses(a, steps.start - step, u["end"]) if u["perf"] == "yes" else None
-    disk = pm.fetch_disk(a, steps.start - step, u["end"]) if any(pm.needs_disk(c) for c in coefs.values()) else None
+    # A file with tuning profiles keeps state, so it runs from the start of the
+    # snapshot, as it would online, and only the job's steps are scored.
+    lo = labdata.span(u["snapshot"])[0] if any(pm.needs_profile(c) for c in coefs.values()) else steps.start - step
+    cpu, pods = pm.fetch(a, lo, u["end"])
+    misses = pm.fetch_misses(a, lo, u["end"]) if u["perf"] == "yes" else None
+    disk = pm.fetch_disk(a, lo, u["end"]) if any(pm.needs_disk(c) for c in coefs.values()) else None
+    cycles = pm.fetch_cycles(a, lo, u["end"]) if any(pm.needs_profile(c) for c in coefs.values()) else None
     out = {}
     for name, coef in coefs.items():
         if pm.needs_perf(coef) and misses is None:
             continue
         p = {}
-        for ts in steps:
-            rows = pm.at(coef, cpu, pods, ts, step, misses, disk)
+        profile = pm.Profile(coef.get("detect")) if pm.needs_profile(coef) else None
+        run = labdata.grid(u["snapshot"], lo + step, u["end"], step) if profile else steps
+        for ts in run:
+            rows = pm.at(coef, cpu, pods, ts, step, misses, disk, cycles, profile)
+            if ts < steps.start:
+                continue
             if rows is not None:
                 for zone, (node_w, _, _) in rows.items():
                     p[(ts, zone)] = node_w

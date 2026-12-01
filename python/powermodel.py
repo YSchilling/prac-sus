@@ -11,6 +11,7 @@ coefficient file, e.g. coef-default-profile.json for SUTs booked with the
 lab's default CPU tuning.
 """
 import argparse
+import collections
 import csv
 import json
 import math
@@ -57,6 +58,17 @@ CACHE_LINE_BYTES = 64
 # repeat the I/O of the disks under them and are left out.
 DISK_FEATURES = {"disk_busy", "disk_idle"}
 DISK_ZONE_FEATURES = {"package": ("disk_idle",), "dram": ("disk_busy",)}
+# Tuning profiles (train.py --combine): a coefficient file may hold one zone
+# set per profile, {"profiles": {"default": {...}, "clean-room": {...}},
+# "detect": {...}}, and pick one at run time. The lab's clean-room tuning pins
+# every core at 2.2 GHz, so CPU cycles per reference cycle (perf collector)
+# stay near 0.82 under load, while default tuning boosts to about 1.0. The
+# choice is the mean of that ratio over the last window_s seconds of steps
+# with at least min_ratio CPU; it keeps its last answer through idle and
+# starts as fallback. The ratio's level depends on the CPU, so the threshold
+# is fitted per hardware like the coefficients.
+PROFILE_DETECT = {"window_s": 300, "min_ratio": 0.05, "threshold": 0.88,
+                  "below": "clean-room", "otherwise": "default", "fallback": "default"}
 
 
 def query_range(prom, selector, start, end, step):
@@ -97,12 +109,63 @@ def fetch_disk(a, start, end):
     return query_range(a.prometheus, f'node_disk_io_time_seconds_total{{node="{a.node}"}}', start, end, a.step)
 
 
+def fetch_cycles(a, start, end):
+    """Per-CPU cycle and reference-cycle counters on the step grid."""
+    return (query_range(a.prometheus, f'node_perf_cpucycles_total{{node="{a.node}"}}', start, end, a.step),
+            query_range(a.prometheus, f'node_perf_ref_cpucycles_total{{node="{a.node}"}}', start, end, a.step))
+
+
+def zone_sets(coef):
+    """Every {zone: coefficients} set in a file, one per tuning profile."""
+    return list(coef["profiles"].values()) if "profiles" in coef else [coef]
+
+
 def needs_perf(coef):
-    return any(f in PERF_FEATURES for c in coef.values() for f in c["weights"])
+    return any(f in PERF_FEATURES for zs in zone_sets(coef) for c in zs.values() for f in c["weights"])
 
 
 def needs_disk(coef):
-    return any(f in DISK_FEATURES for c in coef.values() for f in c["weights"])
+    return any(f in DISK_FEATURES for zs in zone_sets(coef) for c in zs.values() for f in c["weights"])
+
+
+def needs_profile(coef):
+    return "profiles" in coef
+
+
+def cycles_ratio(cycles, ts, step):
+    """CPU cycles per reference cycle over the step, summed over CPUs, or
+    None if the counters are missing, incomplete or did not advance."""
+    if not cycles:
+        return None
+    cyc, ref = cycles
+    pairs = [(c.get(ts, {}), c.get(ts - step, {})) for c in (cyc, ref)]
+    if any(not now or now.keys() != prev.keys() for now, prev in pairs):
+        return None
+    if not all(math.isfinite(v) for now, prev in pairs for v in (*now.values(), *prev.values())):
+        return None
+    (cn, cp), (rn, rp) = pairs
+    d_ref = counter_delta(rn, rp)
+    return counter_delta(cn, cp) / d_ref if d_ref > 0 else None
+
+
+class Profile:
+    """Running choice of tuning profile, the only state the model keeps."""
+
+    def __init__(self, detect=None):
+        self.d = {**PROFILE_DETECT, **(detect or {})}
+        self.window = collections.deque()  # (ts, cycles per ref) of loaded steps
+        self.choice = None
+
+    def update(self, ts, ratio, cyc_ratio):
+        # Online, two scrapes in one step see the same step: count it once.
+        if cyc_ratio is not None and ratio >= self.d["min_ratio"] and not (self.window and self.window[-1][0] >= ts):
+            self.window.append((ts, cyc_ratio))
+        while self.window and self.window[0][0] <= ts - self.d["window_s"]:
+            self.window.popleft()
+        if self.window:
+            mean = sum(q for _, q in self.window) / len(self.window)
+            self.choice = self.d["below"] if mean < self.d["threshold"] else self.d["otherwise"]
+        return self.choice or self.d["fallback"]
 
 
 def disk_features(now, prev, step, ratio):
@@ -200,14 +263,18 @@ def predict(coef, x, pods, busy_seconds):
     return rows
 
 
-def at(coef, cpu, pods, ts, step, misses=None, disk=None):
+def at(coef, cpu, pods, ts, step, misses=None, disk=None, cycles=None, profile=None):
     """{zone: (node_w, active_w, {pod: w})} at ts, or None on a gap.
     misses (fetch_misses) and disk (fetch_disk) are needed only by a
-    coefficient file that uses them."""
+    coefficient file that uses them; a file with profiles also takes cycles
+    (fetch_cycles) and profile, a Profile that must see every step in order."""
     now, prev = cpu.get(ts, {}), cpu.get(ts - step, {})
     x = features(now, prev, step)
     if x is None:
         return None
+    if needs_profile(coef):
+        profile = profile or Profile(coef.get("detect"))
+        coef = coef["profiles"][profile.update(ts, x["ratio"], cycles_ratio(cycles, ts, step))]
     if needs_perf(coef):
         m = miss_features((misses or {}).get(ts, {}), (misses or {}).get(ts - step, {}), step)
         if m is None:
@@ -239,6 +306,11 @@ def offline(a):
     disk = fetch_disk(a, start, end) if needs_disk(coef) else None
     if needs_disk(coef) and not disk:
         sys.exit(f"{a.coef} needs node_disk_io_time_seconds_total, which has no samples for node={a.node!r}")
+    cycles = fetch_cycles(a, start, end) if needs_profile(coef) else None
+    profile = Profile(coef.get("detect")) if needs_profile(coef) else None
+    if needs_profile(coef) and not all(cycles):
+        print(f"{a.coef}: no cycle counters for node={a.node!r}, so every step uses the "
+              f"{profile.d['fallback']!r} profile", file=sys.stderr)
 
     with open(a.out, "w", newline="") as f:
         w = csv.writer(f)
@@ -246,13 +318,14 @@ def offline(a):
         n = 0
         # The first step only provides the previous sample (CONTRACT.md).
         for ts in range(start + a.step, end + 1, a.step):
-            rows = at(coef, cpu, pods, ts, a.step, misses, disk)
+            rows = at(coef, cpu, pods, ts, a.step, misses, disk, cycles, profile)
             if rows is None:
                 continue  # a gap: no row, and the scorer counts the miss
             for zone, (node, active, share) in rows.items():
                 w.writerow([ts, a.node, zone, f"{node:g}", f"{active:g}", GROUP, json.dumps(share)])
             n += 1
-    print(f"wrote {a.out} ({n} steps)", file=sys.stderr)
+    chosen = f", profile at the end: {profile.choice or profile.d['fallback']}" if profile else ""
+    print(f"wrote {a.out} ({n} steps{chosen})", file=sys.stderr)
 
 
 def metrics(a, rows):
@@ -270,6 +343,8 @@ def metrics(a, rows):
 
 def online(a):
     coef = load_coef(a.coef)
+    # Built from the steps this process sees, never from Prometheus history.
+    profile = Profile(coef.get("detect")) if needs_profile(coef) else None
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
@@ -281,7 +356,8 @@ def online(a):
             try:
                 misses = fetch_misses(a, ts - a.step, ts) if needs_perf(coef) else None
                 disk = fetch_disk(a, ts - a.step, ts) if needs_disk(coef) else None
-                rows = at(coef, *fetch(a, ts - a.step, ts), ts, a.step, misses, disk)
+                cycles = fetch_cycles(a, ts - a.step, ts) if needs_profile(coef) else None
+                rows = at(coef, *fetch(a, ts - a.step, ts), ts, a.step, misses, disk, cycles, profile)
             except (OSError, RuntimeError) as e:
                 return self.send_error(503, str(e))
             if rows is None:

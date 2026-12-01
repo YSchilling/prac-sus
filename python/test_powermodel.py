@@ -121,6 +121,37 @@ class CPUModelTests(unittest.TestCase):
         self.assertAlmostEqual(pm.at(coef, cpu, {}, 10, 10, disk=disk)["dram"][0], 2)
         self.assertIsNone(pm.at(coef, cpu, {}, 10, 10))
 
+    def test_cycles_ratio_sums_cpus_and_rejects_gaps(self):
+        c0, c1 = json.dumps({"cpu": "0"}), json.dumps({"cpu": "1"})
+        cyc = {0: {c0: 0.0, c1: 0.0}, 10: {c0: 8e9, c1: 9e9}}
+        ref = {0: {c0: 0.0, c1: 0.0}, 10: {c0: 1e10, c1: 1e10}}
+        self.assertAlmostEqual(pm.cycles_ratio((cyc, ref), 10, 10), 0.85)
+        self.assertIsNone(pm.cycles_ratio(None, 10, 10))
+        self.assertIsNone(pm.cycles_ratio(({10: {c0: 1.0}}, ref), 10, 10))
+
+    def test_profile_needs_load_keeps_its_choice_through_idle_and_forgets_old_steps(self):
+        p = pm.Profile({"window_s": 30, "min_ratio": 0.05, "threshold": 0.88})
+        self.assertEqual(p.update(10, 0.01, 0.6), "default")  # idle: no evidence yet, fallback
+        self.assertEqual(p.update(20, 0.5, 0.82), "clean-room")
+        self.assertEqual(p.update(20, 0.5, 1.2), "clean-room")  # the same step again counts once
+        self.assertEqual(p.update(30, 0.01, 0.6), "clean-room")  # idle keeps the choice
+        self.assertEqual(p.update(70, 0.5, 1.0), "default")  # the clean-room step left the window
+
+    def test_a_file_with_profiles_switches_coefficients(self):
+        cpu = {0: {k: v for k, v in samples().items() if json.loads(k)["mode"] in pm.CPU_MODES},
+               10: {k: v for k, v in samples(user=20).items() if json.loads(k)["mode"] in pm.CPU_MODES}}
+        coef = {"profiles": {"default": {"dram": {"intercept": 1, "weights": {"awake": 0}}},
+                             "clean-room": {"dram": {"intercept": 7, "weights": {"awake": 0}}}},
+                "detect": {"threshold": 0.88}}
+        c0 = json.dumps({"cpu": "0"})
+        slow = ({0: {c0: 0.0}, 10: {c0: 8e9}}, {0: {c0: 0.0}, 10: {c0: 1e10}})
+        fast = ({0: {c0: 0.0}, 10: {c0: 1e10}}, {0: {c0: 0.0}, 10: {c0: 1e10}})
+        self.assertTrue(pm.needs_profile(coef))
+        self.assertFalse(pm.needs_perf(coef))
+        self.assertEqual(pm.at(coef, cpu, {}, 10, 10, cycles=slow, profile=pm.Profile())["dram"][0], 7)
+        self.assertEqual(pm.at(coef, cpu, {}, 10, 10, cycles=fast, profile=pm.Profile())["dram"][0], 1)
+        self.assertEqual(pm.at(coef, cpu, {}, 10, 10)["dram"][0], 1)  # no counters: the fallback
+
     def test_a_coefficient_file_can_carry_its_own_awake_scale(self):
         x = pm.features(samples(user=0.2), samples(), 10)  # ratio 0.02
         fixed = {"dram": {"intercept": 0, "weights": {"awake": 1}}}

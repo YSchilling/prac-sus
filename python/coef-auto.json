@@ -1,0 +1,52 @@
+{
+  "profiles": {
+    "default": {
+      "package": {
+        "intercept": 17.769859,
+        "weights": {
+          "ratio": 24.059911,
+          "awake": 26.697214,
+          "miss_gbps": 1.335411,
+          "disk_idle": 9.814802
+        }
+      },
+      "dram": {
+        "intercept": -0.487797,
+        "weights": {
+          "awake": 6.254134,
+          "miss_gbps": 1.482503,
+          "disk_busy": 1.650028
+        },
+        "awake_scale": 0.009
+      }
+    },
+    "clean-room": {
+      "package": {
+        "intercept": 32.537416,
+        "weights": {
+          "ratio": 25.085982,
+          "awake": 4.821258,
+          "miss_gbps": 1.723022,
+          "disk_idle": 0.721344
+        }
+      },
+      "dram": {
+        "intercept": 6.860398,
+        "weights": {
+          "awake": 0.029772,
+          "miss_gbps": 1.487058,
+          "disk_busy": 0.15341
+        },
+        "awake_scale": 0.009
+      }
+    }
+  },
+  "detect": {
+    "window_s": 300,
+    "min_ratio": 0.05,
+    "threshold": 0.88,
+    "below": "clean-room",
+    "otherwise": "default",
+    "fallback": "default"
+  }
+}

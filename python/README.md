@@ -218,6 +218,41 @@ Keep `coef.json` for the course snapshots: they look like a different CPU
 configuration (sut-02 idles at 33 W and never sleeps, like the lab's
 clean-room profile), and there the default-profile fit is worse.
 
+## Tuning profiles: coef-auto.json (2026-12-01)
+
+The lab's two CPU tunings behave like different machines. Default lets cores
+boost to 3.0 GHz and sleep deeply (package ~16 W idle); clean-room pins them at
+2.2 GHz with no deep sleep (package ~33 W idle, DRAM a constant ~6.9 W). The
+default-trained `coef-perf.json` misses clean-room by 7.4 W package / 2.1 W
+DRAM, so `coef-auto.json` holds both and picks one at run time:
+
+    .venv/bin/python python/train.py --select "tuning=clean-room perf=yes role=train" \
+        --perf --disk --truth rapl --awake-scale dram=0.009 --out python/coef-perf-cleanroom.json
+    .venv/bin/python python/train.py --combine default=python/coef-perf.json \
+        clean-room=python/coef-perf-cleanroom.json --out python/coef-auto.json
+
+The tuning is not visible in a VM, but the perf collector's
+`node_perf_cpucycles_total` / `node_perf_ref_cpucycles_total` is: under load
+it is ~0.82 in clean-room (pinned clock) and ~1.0 in default (boost).
+`powermodel.Profile` averages it over the last 5 minutes of steps with at
+least 5 % CPU and picks clean-room below 0.88; through idle it keeps its last
+choice, and before the first loaded step it uses default. That running
+choice is the only state the model keeps; online it is built from the steps
+the process sees, not from Prometheus history. `lab_eval.py` runs such a file
+from the start of each snapshot, as it would run online.
+
+| MAE against RAPL, package / DRAM | coef-perf.json | coef-perf-cleanroom.json | coef-auto.json |
+| --- | --- | --- | --- |
+| default test rounds | 1.85 / 0.79 W | 7.66 / 1.98 W | 1.85 / 0.79 W |
+| clean-room cpu-bound round 2 (`lab-1201-cleanroom-perf2`) | 7.63 / 1.77 W | 0.98 / 0.05 W | 2.16 / 0.42 W |
+
+`coef-auto.json` never switched on default data, and on the clean-room run it
+loses only the 90 s of idle before the first load, when it still uses
+default. The rule picks the right profile for 99.9 % of decided steps over
+eight runs on both machines. The clean-room coefficients come from one run on
+sut-02, and the 0.88 threshold is for this CPU (Xeon Silver 4114); other
+hardware needs both refitted.
+
 ## Cache-miss + disk model (2026-12-01)
 
 `coef-perf.json` now also uses the disk (`train.py --disk`): `disk_busy` is
