@@ -1,0 +1,10 @@
+2026-12-01T15:04:26Z start rounds=1 jobs=hotel-237-input/workloads/hotel-reservation.yaml node=cp-01 perf=1
+2026-12-01T15:04:27Z kepler staleness set to 5s
+2026-12-01T15:04:28Z perf collector on (cpus 0-19)
+2026-12-01T15:04:59Z round=1 job=hotel-reservation app-deploy hotel-237-input/workloads/hotel-reservation/app.yaml
+2026-12-01T15:05:20Z round=1 job=hotel-reservation app-ready
+2026-12-01T15:05:50Z round=1 job=hotel-reservation apply
+2026-12-01T15:20:26Z round=1 job=hotel-reservation complete
+2026-12-01T15:20:38Z round=1 job=hotel-reservation app-deleted
+2026-12-01T15:21:40Z captured in-cluster Prometheus snapshot 20261201T152138Z-410bbea4e84d4106
+2026-12-01T15:21:40Z done

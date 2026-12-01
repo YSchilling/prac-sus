@@ -63,8 +63,8 @@ and `done`.
 Back in the repository:
 
 ```sh
-tools/lab_fetch.py lab-1203-hotel --role test       # newest run on the gateway
-tools/lab_fetch.py lab-1203-hotel --run lab-runs/20261203-0900/ --role train
+tools/lab_fetch.py lab-1203-hotel --run lab-runs/20261203-0900/ --role locked   # first full Hotel run
+tools/lab_fetch.py lab-1203-cpu --run lab-runs/20261203-1100/ --role train
 ```
 
 This builds `snapshots/<name>/` (Prometheus data, `truth.csv`,

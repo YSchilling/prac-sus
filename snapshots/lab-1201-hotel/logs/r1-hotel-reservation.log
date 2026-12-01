@@ -1,0 +1,22 @@
+app ready after 1 probe(s)
+2026-12-01T15:05:52Z warmup start
+{"phase": "warmup", "seconds": 30, "target_rps": 200, "write_ratio": 0.01, "requests": 5793, "achieved_rps": 192.96, "non_2xx": 0, "socket_errors": 0, "latency": "2.80ms mean, 2.00ms stdev, 7.91ms max"}
+2026-12-01T15:06:22Z idle start
+2026-12-01T15:07:22Z rate=50 start
+{"phase": "rate=50", "seconds": 90, "target_rps": 50, "write_ratio": 0.01, "requests": 4265, "achieved_rps": 47.37, "non_2xx": 0, "socket_errors": 0, "latency": "3.08ms mean, 2.02ms stdev, 8.34ms max"}
+2026-12-01T15:08:52Z rate=100 start
+{"phase": "rate=100", "seconds": 90, "target_rps": 100, "write_ratio": 0.01, "requests": 8877, "achieved_rps": 98.60, "non_2xx": 0, "socket_errors": 0, "latency": "3.04ms mean, 2.17ms stdev, 8.98ms max"}
+2026-12-01T15:10:22Z rate=250 start
+{"phase": "rate=250", "seconds": 90, "target_rps": 250, "write_ratio": 0.01, "requests": 21897, "achieved_rps": 243.24, "non_2xx": 0, "socket_errors": 0, "latency": "3.03ms mean, 2.41ms stdev, 9.69ms max"}
+2026-12-01T15:11:52Z rate=500 start
+{"phase": "rate=500", "seconds": 90, "target_rps": 500, "write_ratio": 0.01, "requests": 44299, "achieved_rps": 492.15, "non_2xx": 0, "socket_errors": 0, "latency": "3.17ms mean, 2.80ms stdev, 11.41ms max"}
+2026-12-01T15:13:22Z rate=1000 start
+{"phase": "rate=1000", "seconds": 90, "target_rps": 1000, "write_ratio": 0.01, "requests": 89039, "achieved_rps": 989.32, "non_2xx": 0, "socket_errors": 0, "latency": "3.85ms mean, 3.85ms stdev, 16.02ms max"}
+2026-12-01T15:14:52Z rate=1500 start
+{"phase": "rate=1500", "seconds": 90, "target_rps": 1500, "write_ratio": 0.01, "requests": 133561, "achieved_rps": 1484.01, "non_2xx": 0, "socket_errors": 0, "latency": "4.72ms mean, 5.02ms stdev, 20.96ms max"}
+2026-12-01T15:16:23Z rate=2500 start
+{"phase": "rate=2500", "seconds": 90, "target_rps": 2500, "write_ratio": 0.01, "requests": 222654, "achieved_rps": 2473.96, "non_2xx": 0, "socket_errors": 0, "latency": "9.23ms mean, 10.27ms stdev, 45.34ms max"}
+2026-12-01T15:17:53Z rate=500 writes=20 start
+{"phase": "rate=500 writes=20", "seconds": 90, "target_rps": 500, "write_ratio": 0.2, "requests": 44297, "achieved_rps": 492.13, "non_2xx": 0, "socket_errors": 0, "latency": "3.24ms mean, 3.33ms stdev, 14.86ms max"}
+2026-12-01T15:19:23Z idle start
+2026-12-01T15:20:23Z done

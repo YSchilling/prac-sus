@@ -1,0 +1,12 @@
+run,node,phase,start,end
+hotel-reservation/r1,sut-01,warmup,2026-12-01T15:06:12Z,2026-12-01T15:06:22Z
+hotel-reservation/r1,sut-01,idle,2026-12-01T15:06:42Z,2026-12-01T15:07:22Z
+hotel-reservation/r1,sut-01,rate50,2026-12-01T15:07:42Z,2026-12-01T15:08:52Z
+hotel-reservation/r1,sut-01,rate100,2026-12-01T15:09:12Z,2026-12-01T15:10:22Z
+hotel-reservation/r1,sut-01,rate250,2026-12-01T15:10:42Z,2026-12-01T15:11:52Z
+hotel-reservation/r1,sut-01,rate500,2026-12-01T15:12:12Z,2026-12-01T15:13:22Z
+hotel-reservation/r1,sut-01,rate1000,2026-12-01T15:13:42Z,2026-12-01T15:14:52Z
+hotel-reservation/r1,sut-01,rate1500,2026-12-01T15:15:12Z,2026-12-01T15:16:23Z
+hotel-reservation/r1,sut-01,rate2500,2026-12-01T15:16:43Z,2026-12-01T15:17:53Z
+hotel-reservation/r1,sut-01,rate500-writes20,2026-12-01T15:18:13Z,2026-12-01T15:19:23Z
+hotel-reservation/r1,sut-01,idle-2,2026-12-01T15:19:43Z,2026-12-01T15:20:23Z

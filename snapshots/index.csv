@@ -33,3 +33,4 @@ lab-1130-image-app,sut-01,image-app,default,yes,test,blind test spent 1 Dec
 lab-1201-kepler10,sut-02,*,default,yes,test,Kepler staleness 5s: truth.csv updates every 10 s like truth-rapl.csv
 lab-1201-cleanroom-perf,sut-02,*,clean-room,yes,train,first clean-room run with cache-miss counters; Kepler staleness 5s
 lab-1201-cleanroom-perf2,sut-02,*,clean-room,yes,test,clean-room cpu-bound round 2; test for clean-room coefficients and profile detection
+lab-1201-hotel,sut-01,*,default,yes,locked,blind evaluation completed with e10fdff5; excluded from fitting and routine evaluation

@@ -17,7 +17,7 @@ logs/, truth.csv and span.txt (tools/make_truth.py), windows.csv
 - perf: whether lab_repeat.sh ran with --perf.
 
 Then it prints the snapshots/index.csv rows to add, or appends them with
---role (train, test or course; a mixed job is always added as locked).
+--role (train, test, locked or course; a mixed job is always added as locked).
 """
 import argparse
 import glob
@@ -56,7 +56,7 @@ def main():
     ap.add_argument("name", help="snapshot directory to create under snapshots/, e.g. lab-1118-perf")
     ap.add_argument("--run", help="run directory on the gateway (default: the newest under lab-runs/)")
     ap.add_argument("--host", default="lab")
-    ap.add_argument("--role", choices=["train", "test", "course"], help="append index.csv rows with this role")
+    ap.add_argument("--role", choices=sorted(labdata.ROLES), help="append index.csv rows with this role")
     ap.add_argument("--force", action="store_true", help="replace an existing snapshots/<name>")
     a = ap.parse_args()
 

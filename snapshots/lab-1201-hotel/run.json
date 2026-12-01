@@ -1,0 +1,19 @@
+{
+  "snapshot": "lab-1201-hotel",
+  "fetched_from": "lab:lab-runs/20261201-1504/",
+  "node": "sut-01",
+  "cp": "cp-01",
+  "tuning": "default",
+  "tuning_detected_from": "core frequency ranged 0.92-2.80 GHz",
+  "perf": "yes",
+  "range": "2026-12-01T15:05:50Z..2026-12-01T15:21:40Z",
+  "jobs": [
+    {
+      "job": "hotel-reservation",
+      "round": 1,
+      "start": "2026-12-01T15:05:50Z",
+      "end": "2026-12-01T15:20:26Z"
+    }
+  ],
+  "fetched_at": "2026-12-01T15:21:59Z"
+}

@@ -121,9 +121,16 @@ Specific to this workload:
    minutes, the round is skipped and `r<N>-hotel-reservation-app.log` lists
    the pods; `kubectl -n hotel-res describe pod <pod>` shows why.
 
-4. Fetch it with `tools/lab_fetch.py`. Register the first full recording's
-   rounds as `locked` on at least one node before training on any of it,
-   so the final check has a multi-tier app the model has never seen.
+4. Check that the run log shows `job=hotel-reservation complete` and
+   `captured in-cluster Prometheus snapshot`. Import the first full recording
+   as `locked`, using its exact gateway run directory, for example:
+
+   ```sh
+   tools/lab_fetch.py lab-1203-hotel --run lab-runs/20261203-0900/ --role locked
+   ```
+
+   This keeps every round of this recording out of training and routine
+   evaluation until the model is fixed for the blind test.
 
 Some services restart once during deployment, because they start before
 their database or consul is up; that is expected and finished before
