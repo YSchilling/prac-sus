@@ -1,19 +1,19 @@
 {
   "package": {
-    "intercept": 32.537416,
+    "intercept": 31.583531,
     "weights": {
-      "ratio": 25.085982,
-      "awake": 4.821258,
-      "miss_gbps": 1.723022,
-      "disk_idle": 0.721344
+      "ratio": 24.877234,
+      "awake": 5.00124,
+      "miss_gbps": 1.717646,
+      "disk_idle": 0.731488
     }
   },
   "dram": {
-    "intercept": 6.860398,
+    "intercept": 6.179643,
     "weights": {
-      "awake": 0.029772,
-      "miss_gbps": 1.487058,
-      "disk_busy": 0.15341
+      "awake": 0.061088,
+      "miss_gbps": 1.477375,
+      "disk_busy": 0.147852
     },
     "awake_scale": 0.009
   }

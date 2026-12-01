@@ -80,7 +80,7 @@ WHOLE_DISK = re.compile(r"(?:nvme\d+n\d+|[sv]d[a-z]+|xvd[a-z]+|mmcblk\d+)")
 # with at least min_ratio CPU; it keeps its last answer through idle and
 # starts as fallback. The ratio's level depends on the CPU, so the threshold
 # is fitted per hardware like the coefficients.
-PROFILE_DETECT = {"window_s": 300, "min_ratio": 0.05, "threshold": 0.88,
+PROFILE_DETECT = {"window_s": 300, "min_ratio": 0.10, "threshold": 0.90,
                   "below": "clean-room", "otherwise": "default", "fallback": "default"}
 
 

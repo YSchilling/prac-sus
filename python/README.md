@@ -312,23 +312,34 @@ The tuning is not visible in a VM, but the perf collector's
 `node_perf_cpucycles_total` / `node_perf_ref_cpucycles_total` is: under load
 it is ~0.82 in clean-room (pinned clock) and ~1.0 in default (boost).
 `powermodel.Profile` averages it over the last 5 minutes of steps with at
-least 5 % CPU and picks clean-room below 0.88; through idle it keeps its last
+least 10 % CPU and picks clean-room below 0.90; through idle it keeps its last
 choice, and before the first loaded step it uses default. That running
 choice is the only state the model keeps; online it is built from the steps
 the process sees, not from Prometheus history. `lab_eval.py` runs such a file
 from the start of each snapshot, as it would run online.
 
-| MAE against RAPL, package / DRAM | coef-perf.json | coef-perf-cleanroom.json | coef-auto.json |
-| --- | --- | --- | --- |
-| default test rounds | 1.85 / 0.79 W | 7.66 / 1.98 W | 1.85 / 0.79 W |
-| clean-room cpu-bound round 2 (`lab-1201-cleanroom-perf2`) | 7.63 / 1.77 W | 0.98 / 0.05 W | 2.16 / 0.42 W |
+The clean-room coefficients are fitted on both machines
+(`lab-1201-cleanroom-perf` on sut-02 and `lab-1201-cleanroom-sut01` without
+its image app); one set serves both, like default, since the model cannot
+tell two identical SUTs apart.
 
-`coef-auto.json` never switched on default data, and on the clean-room run it
-loses only the 90 s of idle before the first load, when it still uses
-default. The rule picks the right profile for 99.9 % of decided steps over
-eight runs on both machines. The clean-room coefficients come from one run on
-sut-02, and the 0.88 threshold is for this CPU (Xeon Silver 4114); other
-hardware needs both refitted.
+| MAE against RAPL, package / DRAM | coef-perf.json | coef-auto.json |
+| --- | --- | --- |
+| default test rounds | 1.85 / 0.79 W | 1.85 / 0.79 W |
+| clean-room cpu-bound round 2, sut-02 (`lab-1201-cleanroom-perf2`) | 7.63 / 1.77 W | 2.24 / 0.92 W |
+| clean-room image app, sut-01 (`lab-1201-cleanroom-sut01`) | 6.30 / 1.01 W | 1.07 / 0.59 W |
+| both clean-room test runs | 7.25 / 1.55 W | 1.90 / 0.83 W |
+
+`coef-auto.json` never switched on default data. Simulated over all eleven
+perf runs with the rule's state, it uses the right profile on 99.0 % of
+steps; the only misses are the ~10 idle steps at the start of each clean-room
+run, before the first load. The first setting (5 % CPU, 0.88) was right on
+96.7 %: at 5–10 % CPU the cores barely boost, so default runs at light load
+(the sqlite app, Hotel Reservation at ~7 % CPU) looked like clean-room, and
+the sut-01 clean-room run crossed 0.88. The live DaemonSet on sut-01
+(`lab-1201-cleanroom-sut01`) switched at its first loaded step. The 0.90
+threshold is for this CPU (Xeon Silver 4114); other hardware needs it and the
+coefficients refitted.
 
 ## Portable disk model (2026-12-01)
 

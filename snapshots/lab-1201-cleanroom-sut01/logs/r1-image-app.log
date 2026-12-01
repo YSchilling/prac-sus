@@ -1,0 +1,14 @@
+{"profile": "full", "seed": 42, "sources": 24}
+2026-12-01T16:55:40Z idle start
+2026-12-01T16:56:40Z thumbnail-1 start
+{"phase": "thumbnail-1", "workers": 1, "seconds": 90.064, "uploads": 1392, "uploads_per_second": 15.46, "encoded_bytes": 18338034}
+2026-12-01T16:58:10Z gallery-1 start
+{"phase": "gallery-1", "workers": 1, "seconds": 90.003, "uploads": 597, "uploads_per_second": 6.63, "encoded_bytes": 147423079}
+2026-12-01T16:59:40Z gallery-4 start
+{"phase": "gallery-4", "workers": 4, "seconds": 90.107, "uploads": 2370, "uploads_per_second": 26.3, "encoded_bytes": 585254590}
+2026-12-01T17:01:10Z idle start
+2026-12-01T17:02:10Z verify start
+{"verified": 24, "phase": "thumbnail-1", "sha256": "386d1bdfb69e93c4efda5cf824c4aaa70e3f9a5dc802d3c34fb205e69ace52a0"}
+{"verified": 48, "phase": "gallery-1", "sha256": "282c8f2efc767b24a3bace5ce4c24ce02e366dbe2e315975f00a9c3bd373ea00"}
+{"verified": 48, "phase": "gallery-4", "sha256": "282c8f2efc767b24a3bace5ce4c24ce02e366dbe2e315975f00a9c3bd373ea00"}
+2026-12-01T17:02:14Z done
