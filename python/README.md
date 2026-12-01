@@ -254,6 +254,12 @@ Same training data as the 29 Nov model. MAE package / DRAM against RAPL
 | each workload left out once, mean, package / DRAM | 2.89 / 0.94 W | 2.22 / 0.80 W |
 | former blind test (image app, mixed; already seen) | 2.28 / 0.86 W | 2.02 / 0.93 W |
 
+Later on 1 Dec the image app joined the training data (`lab-1129-image-app`
+and round 1 of `lab-1129-matrix-sut02`; its other three runs are test data),
+since DeathStarBench becomes the new blind test. `coef-perf.json` is retrained
+with the same command; on the test rounds it scores the same (1.85 / 0.79 W
+before and after, image app 1.6-1.8 W package), so the numbers above still hold.
+
 The former blind data was scored once with the 29 Nov model (1 Dec) and is no
 longer blind; the change was chosen on the test rounds and on leaving each
 workload out. DRAM on the image app is slightly worse (its writes stay in the

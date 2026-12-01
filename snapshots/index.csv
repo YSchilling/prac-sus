@@ -21,12 +21,13 @@ lab-1117-sut02-perf,sut-02,io-bound/r2,default,yes,test,round 2 held out
 lab-1117-sut02-perf,sut-02,sqlite-app/r2,default,yes,test,round 2 held out
 lab-1117-sut02-mixed,sut-02,*,default,yes,test,
 lab-1117-sut02-mixed,sut-02,mixed,default,yes,locked,new workload
-lab-1129-image-app,sut-01,image-app,default,yes,locked,first image processing pilot; reserved for final validation
+lab-1129-image-app,sut-01,image-app,default,yes,train,first image processing pilot; blind test spent 1 Dec; training since 1 Dec
 lab-1129-matrix-sut01,sut-01,cpu-bound,default,yes,test,
 lab-1129-matrix-sut01,sut-01,memory-bound,default,yes,test,
 lab-1129-matrix-sut01,sut-01,io-bound,default,yes,test,
-lab-1129-matrix-sut02,sut-02,image-app,default,yes,locked,
+lab-1129-matrix-sut02,sut-02,image-app/r1,default,yes,train,blind test spent 1 Dec; training since 1 Dec
+lab-1129-matrix-sut02,sut-02,image-app/r2,default,yes,test,blind test spent 1 Dec
 lab-1129-matrix-sut02,sut-02,mixed,default,yes,locked,
 lab-1130-mixed,sut-01,mixed,default,yes,locked,
-lab-1130-image-app,sut-01,image-app,default,yes,locked,
+lab-1130-image-app,sut-01,image-app,default,yes,test,blind test spent 1 Dec
 lab-1201-kepler10,sut-02,*,default,yes,test,Kepler staleness 5s: truth.csv updates every 10 s like truth-rapl.csv
