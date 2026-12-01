@@ -1,16 +1,17 @@
 # The ISE lab's SUTs (Xeon Silver 4114, X11SPi-TF) with the cache-miss + disk
 # model. Build and push the image from a cp node first (lab-docker start):
-#   docker build -t registry.lab:5010/prac-sus/powermodel:v1 python
-#   docker push registry.lab:5010/prac-sus/powermodel:v1
+#   docker build -t registry.lab:5010/prac-sus/powermodel:v2 python
+#   docker push registry.lab:5010/prac-sus/powermodel:v2
 #   kubectl apply -k python/deploy/overlays/lab
-# coef-perf.json needs node-exporter's perf collector (tools/lab_repeat.sh --perf).
+# coef-auto.json (default and clean-room tuning, picked from cycle counters)
+# needs node-exporter's perf collector (tools/lab_repeat.sh --perf).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources: [../../base]
 images:
   - name: powermodel-python
     newName: registry.lab:5010/prac-sus/powermodel
-    newTag: v1
+    newTag: v2
 patches:
   - target: {kind: DaemonSet}
     patch: |-
@@ -22,4 +23,4 @@ patches:
         value: {name: POWERMODEL_MACHINE_TYPE, value: X11SPi-TF}
       - op: add
         path: /spec/template/spec/containers/0/env/-
-        value: {name: POWERMODEL_COEF, value: /app/coef-perf.json}
+        value: {name: POWERMODEL_COEF, value: /app/coef-auto.json}
