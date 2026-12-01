@@ -16,8 +16,10 @@ import csv
 import json
 import math
 import os
+import re
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime
@@ -58,6 +60,17 @@ CACHE_LINE_BYTES = 64
 # repeat the I/O of the disks under them and are left out.
 DISK_FEATURES = {"disk_busy", "disk_idle"}
 DISK_ZONE_FEATURES = {"package": ("disk_idle",), "dram": ("disk_busy",)}
+# Whole block-device counters used by coef-portable-disk.json. Keep their sum
+# distinct from the capped device busy fraction used by coef-perf.json.
+PORTABLE_DISK = {
+    "disk_read_gbs": ("node_disk_read_bytes_total", 1e9),
+    "disk_write_gbs": ("node_disk_written_bytes_total", 1e9),
+    "disk_busy_sum": ("node_disk_io_time_seconds_total", 1),
+    "disk_queue": ("node_disk_io_time_weighted_seconds_total", 1),
+}
+IO_TIME = PORTABLE_DISK["disk_busy_sum"][0]
+WHOLE_DISK = re.compile(r"(?:nvme\d+n\d+|[sv]d[a-z]+|xvd[a-z]+|mmcblk\d+)")
+
 # Tuning profiles (train.py --combine): a coefficient file may hold one zone
 # set per profile, {"profiles": {"default": {...}, "clean-room": {...}},
 # "detect": {...}}, and pick one at run time. The lab's clean-room tuning pins
@@ -71,11 +84,11 @@ PROFILE_DETECT = {"window_s": 300, "min_ratio": 0.05, "threshold": 0.88,
                   "below": "clean-room", "otherwise": "default", "fallback": "default"}
 
 
-def query_range(prom, selector, start, end, step):
-    """{ts: {labels_json: value}} for a raw selector over the window.
+def query_range(prom, selector, start, end, step, metric_name=None):
+    """{ts: {labels_json: value}} on the evaluation grid.
 
-    No PromQL functions: the aggregation happens below, where a /proc reader
-    would do it.
+    timestamp(selector) drops the metric name. Restore it when fetching
+    observation times so that a time and its counter have identical keys.
     """
     q = urllib.parse.urlencode({"query": selector, "start": start, "end": end, "step": step})
     with urllib.request.urlopen(f"{prom}/api/v1/query_range?{q}") as r:
@@ -84,7 +97,10 @@ def query_range(prom, selector, start, end, step):
         raise RuntimeError(f"{selector}: {body.get('error')}")
     out = {}
     for series in body["data"]["result"]:
-        key = json.dumps(series["metric"], sort_keys=True)
+        labels = series["metric"]
+        if metric_name is not None:
+            labels = {**labels, "__name__": metric_name}
+        key = json.dumps(labels, sort_keys=True)
         for ts, v in series["values"]:
             out.setdefault(int(ts), {})[key] = float(v)
     return out
@@ -94,9 +110,25 @@ def fetch(a, start, end):
     """Node and pod CPU counters on the step grid from start to end."""
     cpu = query_range(a.prometheus, f'node_cpu_seconds_total{{mode=~"user|nice|system|irq|softirq",node="{a.node}"}}',
                       start, end, a.step)
-    pods = query_range(a.prometheus, f'container_cpu_usage_seconds_total{{pod!="",container!="",node="{a.node}"}}',
-                       start, end, a.step)
+    pods = query_range(a.prometheus, pod_selector(a.node), start, end, a.step)
     return cpu, pods
+
+
+def pod_selector(node):
+    return f'container_cpu_usage_seconds_total{{pod!="",node="{node}"}}'
+
+
+def fetch_pod_times(a, start, end):
+    """Source timestamps of exactly the cAdvisor readings selected by fetch()."""
+    try:
+        return query_range(a.prometheus, f"timestamp({pod_selector(a.node)})", start, end,
+                           a.step, metric_name="container_cpu_usage_seconds_total")
+    except urllib.error.HTTPError as error:
+        if error.code not in (400, 422):
+            raise
+        # A restricted raw-selector backend can still provide the counters.
+        print(f"pod sample times unavailable (HTTP {error.code}), using the nominal step", file=sys.stderr)
+        return {}
 
 
 def fetch_misses(a, start, end):
@@ -104,9 +136,20 @@ def fetch_misses(a, start, end):
     return query_range(a.prometheus, f'node_perf_cache_misses_total{{node="{a.node}"}}', start, end, a.step)
 
 
-def fetch_disk(a, start, end):
-    """Per-device disk io-time counters on the step grid."""
-    return query_range(a.prometheus, f'node_disk_io_time_seconds_total{{node="{a.node}"}}', start, end, a.step)
+def fetch_disk(a, start, end, coefs=()):
+    """Fetch the union of disk counters needed by the supplied models."""
+    names = {IO_TIME}
+    for coef in coefs:
+        for zones in zone_sets(coef):
+            for zone in zones.values():
+                names.update(PORTABLE_DISK[k][0] for k in zone["weights"] if k in PORTABLE_DISK)
+    node_label = f'node={json.dumps(a.node)}'
+    if names == {IO_TIME}:
+        selector = f'{IO_TIME}{{{node_label}}}'
+    else:
+        metrics = "|".join(sorted(names))
+        selector = f'{{{node_label},__name__=~"{metrics}"}}'
+    return query_range(a.prometheus, selector, start, end, a.step)
 
 
 def fetch_cycles(a, start, end):
@@ -125,7 +168,28 @@ def needs_perf(coef):
 
 
 def needs_disk(coef):
-    return any(f in DISK_FEATURES for zs in zone_sets(coef) for c in zs.values() for f in c["weights"])
+    return any(f in DISK_FEATURES or f in PORTABLE_DISK for zs in zone_sets(coef) for c in zs.values() for f in c["weights"])
+
+
+def whole_disks(values):
+    return {k: v for k, v in values.items() if WHOLE_DISK.fullmatch(json.loads(k).get("device", ""))}
+
+
+def counter_rate(now, prev, step, divisor):
+    """Sum per-series rates; gaps, non-finite readings and resets invalidate the interval."""
+    if not now or now.keys() != prev.keys():
+        return None
+    if any(not math.isfinite(v) or not math.isfinite(prev[k]) or v < prev[k] for k, v in now.items()):
+        return None
+    return sum(v - prev[k] for k, v in now.items()) / step / divisor
+
+
+def counters_by_metric(values):
+    series = {}
+    for key, value in values.items():
+        name = json.loads(key).get("__name__", IO_TIME)
+        series.setdefault(name, {})[key] = value
+    return series
 
 
 def needs_profile(coef):
@@ -197,16 +261,57 @@ def counter_delta(now, prev):
     return sum(max(v - prev[k], 0.0) for k, v in now.items() if k in prev)
 
 
-def pod_cpu(now, prev):
-    """CPU seconds per pod over the step, summed over its containers."""
-    out = {}
-    for k, v in now.items():
-        if k not in prev:
-            continue
+def pod_cpu(now, prev, step=10, times_now=None, times_prev=None):
+    """CPU seconds per pod from cAdvisor's pod and container cgroups.
+
+    The parent and its children report the same work at different sample
+    times. Scale advancing observations to the step before averaging. A
+    source with no new observation gives way to a fresh one. An unnamed sandbox
+    container is a child cgroup, not the pod aggregate.
+    """
+    parents, children = {}, {}
+    repeated = set()
+    incomplete_children = set()
+    for k in now.keys() | prev.keys():
         lab = json.loads(k)
         pod = f"{lab.get('namespace', '')}/{lab.get('pod', '')}"
-        out[pod] = out.get(pod, 0.0) + max(v - prev[k], 0.0)
-    return out
+        if (k not in now or k not in prev or not math.isfinite(now[k]) or
+                not math.isfinite(prev[k]) or now[k] < prev[k]):
+            if lab.get("container"):
+                incomplete_children.add(pod)
+            continue
+        if lab.get("container"):
+            totals = children
+        else:
+            cgroup = lab.get("id", "").rstrip("/").rsplit("/", 1)[-1]
+            # cgroupfs .../pod<uid> or systemd ...-pod<uid>.slice.
+            if not (cgroup.startswith("pod") or (cgroup.endswith(".slice") and "-pod" in cgroup)):
+                continue
+            totals = parents
+        seconds = now[k] - prev[k]
+        if times_now is not None and times_prev is not None and k in times_now and k in times_prev:
+            elapsed = times_now[k] - times_prev[k]
+            # A counter jump after a long scrape outage cannot resolve the current step.
+            if not (0 < elapsed <= 4 * step):
+                if totals is children:
+                    incomplete_children.add(pod)
+                if elapsed == 0:
+                    repeated.add(pod)
+                continue
+            seconds *= step / elapsed
+        totals[pod] = totals.get(pod, 0.0) + seconds
+    for pod, seconds in children.items():
+        if pod not in parents:
+            parents[pod] = seconds
+        elif pod not in incomplete_children:
+            parents[pod] = (parents[pod] + seconds) / 2
+    for pod in repeated:
+        parents.setdefault(pod, 0.0)
+    return parents
+
+
+def cpu_hinges(ratio):
+    return {f"cpu_hinge{percent}": max(ratio - percent / 100, 0.0) for percent in (25, 50, 75)}
 
 
 def features(now, prev, step):
@@ -220,12 +325,14 @@ def features(now, prev, step):
     if not now or now.keys() != prev.keys():
         return None
     modes = {}
+    core_seconds = {}
     user = kernel = 0.0
     for k, value in now.items():
         lab = json.loads(k)
         modes.setdefault(lab["cpu"], set()).add(lab["mode"])
         if not math.isfinite(value) or not math.isfinite(prev[k]) or value < prev[k]:
             return None
+        core_seconds[lab["cpu"]] = core_seconds.get(lab["cpu"], 0.0) + value - prev[k]
         if lab["mode"] in {"user", "nice"}:
             user += value - prev[k]
         else:
@@ -235,8 +342,13 @@ def features(now, prev, step):
     # Scrape jitter can make a delta slightly exceed the nominal window.
     capacity = max(len(modes) * step, user + kernel)
     ratio = (user + kernel) / capacity
+    # Population standard deviation across logical CPUs in this interval only.
+    # Cap each CPU independently for scrape jitter; keep existing ratios intact.
+    utilization = [min(seconds / step, 1.0) for seconds in core_seconds.values()]
+    mean = sum(utilization) / len(utilization)
+    spread = math.sqrt(sum((u - mean) ** 2 for u in utilization) / len(utilization))
     return {"user_ratio": user / capacity, "kernel_ratio": kernel / capacity,
-            "ratio": ratio, "awake": awake(ratio)}
+            "ratio": ratio, "awake": awake(ratio), "cpu_spread": spread}
 
 
 def load_coef(path=COEF_FILE):
@@ -249,21 +361,25 @@ def awake(ratio, scale=AWAKE_SCALE):
 
 
 def predict(coef, x, pods, busy_seconds):
-    """Linear model per zone; Kepler's split: active = node x ratio,
-    pod = active x pod_cpu / node_cpu. A zone's "awake_scale", if its
+    """Linear model per zone: active = node x ratio,
+    pod = active x pod_cpu / max(node_cpu, total_pod_cpu). A zone's "awake_scale", if its
     coefficient file has one, replaces AWAKE_SCALE for its awake feature."""
+    # Independent cAdvisor/node-exporter sampling can put the pods' combined
+    # CPU delta above the node's. Keep their relative shares and leave any
+    # observed host CPU time unattributed.
+    budget_seconds = max(busy_seconds, sum(pods.values()))
     rows = {}
     for zone, c in coef.items():
         xz = {**x, "awake": awake(x["ratio"], c["awake_scale"])} if "awake_scale" in c else x
         node = max(c["intercept"] + sum(w * xz[f] for f, w in c["weights"].items()), 0.0)
         active = node * x["ratio"]
-        share = {p: active * min(s / busy_seconds, 1.0) if busy_seconds > 0 else 0.0
+        share = {p: active * (s / budget_seconds) if budget_seconds > 0 else 0.0
                  for p, s in pods.items()}
         rows[zone] = (node, active, share)
     return rows
 
 
-def at(coef, cpu, pods, ts, step, misses=None, disk=None, cycles=None, profile=None):
+def at(coef, cpu, pods, ts, step, misses=None, disk=None, cycles=None, profile=None, pod_times=None):
     """{zone: (node_w, active_w, {pod: w})} at ts, or None on a gap.
     misses (fetch_misses) and disk (fetch_disk) are needed only by a
     coefficient file that uses them; a file with profiles also takes cycles
@@ -275,17 +391,31 @@ def at(coef, cpu, pods, ts, step, misses=None, disk=None, cycles=None, profile=N
     if needs_profile(coef):
         profile = profile or Profile(coef.get("detect"))
         coef = coef["profiles"][profile.update(ts, x["ratio"], cycles_ratio(cycles, ts, step))]
+    if any(key.startswith("cpu_hinge") for zone in coef.values() for key in zone["weights"]):
+        x.update(cpu_hinges(x["ratio"]))
     if needs_perf(coef):
         m = miss_features((misses or {}).get(ts, {}), (misses or {}).get(ts - step, {}), step)
         if m is None:
             return None
         x.update(m)
     if needs_disk(coef):
-        d = disk_features((disk or {}).get(ts, {}), (disk or {}).get(ts - step, {}), step, x["ratio"])
-        if d is None:
-            return None
-        x.update(d)
-    per_pod = pod_cpu(pods.get(ts, {}), pods.get(ts - step, {}))
+        by_metric = counters_by_metric((disk or {}).get(ts, {}))
+        previous = counters_by_metric((disk or {}).get(ts - step, {}))
+        required = {key for zone in coef.values() for key in zone["weights"]}
+        if required & DISK_FEATURES:
+            d = disk_features(by_metric.get(IO_TIME, {}), previous.get(IO_TIME, {}), step, x["ratio"])
+            if d is None:
+                return None
+            x.update(d)
+        for key in required & PORTABLE_DISK.keys():
+            name, divisor = PORTABLE_DISK[key]
+            rate = counter_rate(whole_disks(by_metric.get(name, {})), whole_disks(previous.get(name, {})), step, divisor)
+            if rate is None:
+                return None
+            x[key] = rate
+    pod_times = pod_times or {}
+    per_pod = pod_cpu(pods.get(ts, {}), pods.get(ts - step, {}), step,
+                      pod_times.get(ts), pod_times.get(ts - step))
     return predict(coef, x, per_pod, counter_delta(now, prev))
 
 
@@ -299,13 +429,14 @@ def offline(a):
     if not cpu:
         sys.exit(f"no node_cpu_seconds_total for node={a.node!r} in {a.range}: "
                  "wrong node name, or outside the snapshot's span?")
+    pod_times = fetch_pod_times(a, start, end) if pods else {}
     misses = fetch_misses(a, start, end) if needs_perf(coef) else None
     if needs_perf(coef) and not misses:
         sys.exit(f"{a.coef} needs node_perf_cache_misses_total, which has no samples for node={a.node!r}: "
                  "turn on node-exporter's perf collector, or use a coefficient file without miss_gbps")
-    disk = fetch_disk(a, start, end) if needs_disk(coef) else None
+    disk = fetch_disk(a, start, end, (coef,)) if needs_disk(coef) else None
     if needs_disk(coef) and not disk:
-        sys.exit(f"{a.coef} needs node_disk_io_time_seconds_total, which has no samples for node={a.node!r}")
+        sys.exit(f"{a.coef} needs disk counters, which have no samples for node={a.node!r}")
     cycles = fetch_cycles(a, start, end) if needs_profile(coef) else None
     profile = Profile(coef.get("detect")) if needs_profile(coef) else None
     if needs_profile(coef) and not all(cycles):
@@ -318,7 +449,7 @@ def offline(a):
         n = 0
         # The first step only provides the previous sample (CONTRACT.md).
         for ts in range(start + a.step, end + 1, a.step):
-            rows = at(coef, cpu, pods, ts, a.step, misses, disk, cycles, profile)
+            rows = at(coef, cpu, pods, ts, a.step, misses, disk, cycles, profile, pod_times)
             if rows is None:
                 continue  # a gap: no row, and the scorer counts the miss
             for zone, (node, active, share) in rows.items():
@@ -355,9 +486,11 @@ def online(a):
             ts = int(time.time()) // a.step * a.step
             try:
                 misses = fetch_misses(a, ts - a.step, ts) if needs_perf(coef) else None
-                disk = fetch_disk(a, ts - a.step, ts) if needs_disk(coef) else None
+                disk = fetch_disk(a, ts - a.step, ts, (coef,)) if needs_disk(coef) else None
                 cycles = fetch_cycles(a, ts - a.step, ts) if needs_profile(coef) else None
-                rows = at(coef, *fetch(a, ts - a.step, ts), ts, a.step, misses, disk, cycles, profile)
+                cpu, pods = fetch(a, ts - a.step, ts)
+                pod_times = fetch_pod_times(a, ts - a.step, ts) if pods else {}
+                rows = at(coef, cpu, pods, ts, a.step, misses, disk, cycles, profile, pod_times)
             except (OSError, RuntimeError) as e:
                 return self.send_error(503, str(e))
             if rows is None:

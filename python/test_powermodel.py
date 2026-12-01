@@ -1,4 +1,5 @@
 """Run with: python3 -m unittest discover -s python -v."""
+import io
 import json
 import math
 import unittest
@@ -20,7 +21,7 @@ class CPUModelTests(unittest.TestCase):
                       idle=1, iowait=2, steal=2)
         self.assertEqual(pm.features(now, prev, 10),
                          {"user_ratio": 0.3, "kernel_ratio": 0.2, "ratio": 0.5,
-                          "awake": 1 - math.exp(-0.5 / pm.AWAKE_SCALE)})
+                          "awake": 1 - math.exp(-0.5 / pm.AWAKE_SCALE), "cpu_spread": 0.0})
         self.assertEqual(pm.features(samples(iowait=5, steal=5), prev, 10)["ratio"], 0)
 
     def test_incomplete_reset_and_nonfinite_windows_are_rejected(self):
@@ -36,7 +37,21 @@ class CPUModelTests(unittest.TestCase):
     def test_scrape_jitter_keeps_total_and_components_consistent(self):
         x = pm.features(samples(user=9, system=3), samples(), 10)
         self.assertEqual(x, {"user_ratio": 0.75, "kernel_ratio": 0.25, "ratio": 1.0,
-                             "awake": 1 - math.exp(-1 / pm.AWAKE_SCALE)})
+                             "awake": 1 - math.exp(-1 / pm.AWAKE_SCALE), "cpu_spread": 0.0})
+
+    def test_spread_distinguishes_distribution_at_equal_total_utilization(self):
+        def cores(*busy):
+            return {json.dumps({**json.loads(k), "cpu": str(i)}): v
+                    for i, seconds in enumerate(busy) for k, v in samples(user=seconds).items()}
+        even = pm.features(cores(5, 5), cores(0, 0), 10)
+        concentrated = pm.features(cores(10, 0), cores(0, 0), 10)
+        self.assertEqual(even["ratio"], concentrated["ratio"])
+        self.assertEqual(even["cpu_spread"], 0)
+        self.assertEqual(concentrated["cpu_spread"], 0.5)
+        # Overshoot on a single CPU must not produce utilization above 100%.
+        self.assertEqual(pm.features(cores(12, 0), cores(0, 0), 10)["cpu_spread"], 0.5)
+        coef = {"package": {"intercept": 10, "weights": {"cpu_spread": 20}}}
+        self.assertEqual(pm.predict(coef, concentrated, {}, 0)["package"][0], 20)
 
     def test_awake_steps_up_early_then_saturates(self):
         awake = lambda busy: pm.features(samples(user=busy * 10), samples(), 10)["awake"]
@@ -78,6 +93,61 @@ class CPUModelTests(unittest.TestCase):
         new = {"dram": {"intercept": 1, "weights": {"ratio": 0, "awake": 5}}}
         self.assertEqual(pm.predict(old, x, {}, 0)["dram"][0], 6)
         self.assertAlmostEqual(pm.predict(new, x, {}, 0)["dram"][0], 1 + 5 * x["awake"])
+
+    def test_pod_cpu_averages_independent_cgroup_readings(self):
+        labels = {"namespace": "ns", "pod": "app"}
+        leaf1 = json.dumps({**labels, "container": "a"})
+        leaf2 = json.dumps({**labels, "container": "b"})
+        pause = json.dumps({**labels, "id": "/kubepods/pod123/cri-containerd-ab.scope"})
+        for path in ("/kubepods/burstable/pod123", "/kubepods.slice/kubepods-burstable-pod123.slice"):
+            parent = json.dumps({**labels, "id": path})
+            previous = {parent: 60, leaf1: 40, leaf2: 10, pause: 9}
+            current = {parent: 72, leaf1: 44, leaf2: 12, pause: 10}
+            with self.subTest(path=path):
+                self.assertEqual(pm.pod_cpu(current, previous), {"ns/app": 9})
+                self.assertEqual(pm.pod_cpu({leaf1: 44, leaf2: 12}, previous), {"ns/app": 6})
+                self.assertEqual(pm.pod_cpu({parent: 72}, previous), {"ns/app": 12})
+                for bad in (float("nan"), 0):
+                    self.assertEqual(pm.pod_cpu({**current, parent: bad}, previous), {"ns/app": 6})
+                    self.assertEqual(pm.pod_cpu({**current, leaf1: bad}, previous), {"ns/app": 12})
+                self.assertEqual(pm.pod_cpu({parent: 72, leaf2: 12}, previous), {"ns/app": 12})
+
+    def test_sum_of_pod_watts_respects_active_budget_and_preserves_host_share(self):
+        coef = {"package": {"intercept": 60, "weights": {}}}
+        x = {"ratio": 0.5}
+        pods = {"ns/a": 4.0, "ns/b": 2.0}
+        self.assertEqual(pm.predict(coef, x, pods, 5)["package"], (60, 30, {"ns/a": 20, "ns/b": 10}))
+        self.assertEqual(pm.predict(coef, x, pods, 10)["package"], (60, 30, {"ns/a": 12, "ns/b": 6}))
+        self.assertEqual(pm.predict(coef, {"ratio": 0}, pods, 0)["package"][2], {"ns/a": 0, "ns/b": 0})
+
+    def test_pod_cpu_uses_source_time_and_ignores_repeated_observations(self):
+        labels = {"namespace": "ns", "pod": "app"}
+        leaf = json.dumps({**labels, "container": "a"})
+        parent = json.dumps({**labels, "id": "/kubepods/pod123"})
+        prev, now = {parent: 60, leaf: 60}, {parent: 68, leaf: 60}
+        t0 = {parent: 100, leaf: 102}
+        # Parent advanced 8 CPU-s over 16 wall-s, child hasn't been resampled.
+        self.assertEqual(pm.pod_cpu(now, prev, 10, {parent: 116, leaf: 102}, t0), {"ns/app": 5})
+        # A *fresh* zero from the child is a real observation.
+        self.assertEqual(pm.pod_cpu(now, prev, 10, {parent: 116, leaf: 112}, t0), {"ns/app": 2.5})
+        self.assertEqual(pm.pod_cpu(prev, prev, 10, t0, t0), {"ns/app": 0})
+        # Missing timestamps retain the nominal-step estimator.
+        self.assertEqual(pm.pod_cpu(now, prev, 10, {}, {}), {"ns/app": 4})
+        # Discard clock resets, non-finite times and observations spanning a long gap.
+        for invalid in (99, float("nan"), 200):
+            self.assertEqual(pm.pod_cpu(now, prev, 10, {parent: invalid, leaf: 112}, t0), {"ns/app": 0})
+
+    def test_pod_observation_time_matches_counter_labels(self):
+        labels = {"node": "sut-02", "namespace": "demo", "pod": "app", "id": "/kubepods/pod123"}
+        sample = {"metric": labels, "values": [[120, "114.25"]]}
+        body = {"status": "success", "data": {"result": [sample]}}
+        a = SimpleNamespace(prometheus="http://unused", node="sut-02", step=10)
+        key = json.dumps({**labels, "__name__": "container_cpu_usage_seconds_total"}, sort_keys=True)
+        with patch("urllib.request.urlopen", return_value=io.BytesIO(json.dumps(body).encode())):
+            self.assertEqual(pm.fetch_pod_times(a, 110, 120), {120: {key: 114.25}})
+        unsupported = pm.urllib.error.HTTPError(a.prometheus, 422, "unsupported expression", None, None)
+        with patch.object(pm, "query_range", side_effect=unsupported):
+            self.assertEqual(pm.fetch_pod_times(a, 110, 120), {})
 
     def test_miss_features_turn_cache_misses_into_gbps(self):
         prev = {json.dumps({"cpu": str(c)}): 1e6 for c in range(2)}

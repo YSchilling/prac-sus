@@ -57,7 +57,7 @@ def predict_unit(u, url, coefs, step):
     lo = labdata.span(u["snapshot"])[0] if any(pm.needs_profile(c) for c in coefs.values()) else steps.start - step
     cpu, pods = pm.fetch(a, lo, u["end"])
     misses = pm.fetch_misses(a, lo, u["end"]) if u["perf"] == "yes" else None
-    disk = pm.fetch_disk(a, lo, u["end"]) if any(pm.needs_disk(c) for c in coefs.values()) else None
+    disk = pm.fetch_disk(a, lo, u["end"], coefs.values()) if any(pm.needs_disk(c) for c in coefs.values()) else None
     cycles = pm.fetch_cycles(a, lo, u["end"]) if any(pm.needs_profile(c) for c in coefs.values()) else None
     out = {}
     for name, coef in coefs.items():
