@@ -1,0 +1,18 @@
+{
+	"ulid": "01M8SKEDKGP24Q407NFHBZ6KGW",
+	"minTime": 1796152972024,
+	"maxTime": 1796155585890,
+	"stats": {
+		"numSamples": 12577923,
+		"numFloatSamples": 12577923,
+		"numSeries": 58395,
+		"numChunks": 113410
+	},
+	"compaction": {
+		"level": 1,
+		"sources": [
+			"01M8SKEDKGP24Q407NFHBZ6KGW"
+		]
+	},
+	"version": 1
+}

@@ -36,3 +36,4 @@ lab-1201-cleanroom-perf2,sut-02,*,clean-room,yes,test,clean-room cpu-bound round
 lab-1201-hotel,sut-01,*,default,yes,locked,blind evaluation completed with e10fdff5; excluded from fitting and routine evaluation
 lab-1201-cleanroom-sut01,sut-01,*,clean-room,yes,train,clean-room on sut-01 with cache-miss counters; live coef-auto.json pod ran alongside
 lab-1201-cleanroom-sut01,sut-01,image-app,clean-room,yes,test,clean-room image app held out
+lab-1201-v3-default,sut-02,*,default,yes,test,live check of image v3 (coef-auto.json) on default tuning
