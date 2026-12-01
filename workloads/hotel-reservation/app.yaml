@@ -1,0 +1,1308 @@
+# DeathStarBench Hotel Reservation on the measured SUT: ten Go services
+# talking gRPC, eight MongoDB and four memcached instances, consul for
+# service discovery and jaeger for tracing (1% of requests sampled).
+# Generated once from upstream docker-compose.yml at commit 6ecb097; see
+# README.md. tools/lab_repeat.sh applies it before each round of
+# workloads/hotel-reservation.yaml and deletes it afterwards, so every round
+# starts from freshly seeded databases.
+#
+# Changes from upstream: every pod runs on the SUT (role=sut); images come
+# from the lab registry at pinned versions; databases use disk-backed
+# emptyDir instead of hostPath volumes; MongoDB's cache is capped at 256 MiB
+# per instance; services have CPU requests but no CPU limits, so load can
+# spread over the whole machine.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: hotel-res
+  labels:
+    app.kubernetes.io/part-of: hotel-reservation
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: consul
+  namespace: hotel-res
+  labels:
+    app: consul
+    app.kubernetes.io/part-of: hotel-reservation
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: consul
+  template:
+    metadata:
+      labels:
+        app: consul
+        app.kubernetes.io/part-of: hotel-reservation
+    spec:
+      nodeSelector:
+        role: sut
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: consul
+          image: registry.lab:5010/prac-sus/consul:1.13.2
+          ports:
+            - containerPort: 8500
+          readinessProbe:
+            tcpSocket:
+              port: 8500
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: consul
+  namespace: hotel-res
+spec:
+  selector:
+    app: consul
+  ports:
+    - port: 8500
+      targetPort: 8500
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: jaeger
+  namespace: hotel-res
+  labels:
+    app: jaeger
+    app.kubernetes.io/part-of: hotel-reservation
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: jaeger
+  template:
+    metadata:
+      labels:
+        app: jaeger
+        app.kubernetes.io/part-of: hotel-reservation
+    spec:
+      nodeSelector:
+        role: sut
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: jaeger
+          image: registry.lab:5010/prac-sus/jaeger-all-in-one:1.57.0
+          ports:
+            - containerPort: 6831
+              protocol: UDP
+            - containerPort: 16686
+          readinessProbe:
+            tcpSocket:
+              port: 16686
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: jaeger
+  namespace: hotel-res
+spec:
+  selector:
+    app: jaeger
+  ports:
+    - port: 6831
+      targetPort: 6831
+      protocol: UDP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mongodb-geo
+  namespace: hotel-res
+  labels:
+    app: mongodb-geo
+    app.kubernetes.io/part-of: hotel-reservation
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mongodb-geo
+  template:
+    metadata:
+      labels:
+        app: mongodb-geo
+        app.kubernetes.io/part-of: hotel-reservation
+    spec:
+      nodeSelector:
+        role: sut
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: mongo
+          image: registry.lab:5010/prac-sus/mongo:5.0.31
+          args: ["--wiredTigerCacheSizeGB", "0.25"]
+          ports:
+            - containerPort: 27017
+          readinessProbe:
+            tcpSocket:
+              port: 27017
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          volumeMounts:
+            - name: db
+              mountPath: /data/db
+      volumes:
+        - name: db
+          emptyDir:
+            sizeLimit: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongodb-geo
+  namespace: hotel-res
+spec:
+  selector:
+    app: mongodb-geo
+  ports:
+    - port: 27017
+      targetPort: 27017
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mongodb-profile
+  namespace: hotel-res
+  labels:
+    app: mongodb-profile
+    app.kubernetes.io/part-of: hotel-reservation
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mongodb-profile
+  template:
+    metadata:
+      labels:
+        app: mongodb-profile
+        app.kubernetes.io/part-of: hotel-reservation
+    spec:
+      nodeSelector:
+        role: sut
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: mongo
+          image: registry.lab:5010/prac-sus/mongo:5.0.31
+          args: ["--wiredTigerCacheSizeGB", "0.25"]
+          ports:
+            - containerPort: 27017
+          readinessProbe:
+            tcpSocket:
+              port: 27017
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          volumeMounts:
+            - name: db
+              mountPath: /data/db
+      volumes:
+        - name: db
+          emptyDir:
+            sizeLimit: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongodb-profile
+  namespace: hotel-res
+spec:
+  selector:
+    app: mongodb-profile
+  ports:
+    - port: 27017
+      targetPort: 27017
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mongodb-rate
+  namespace: hotel-res
+  labels:
+    app: mongodb-rate
+    app.kubernetes.io/part-of: hotel-reservation
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mongodb-rate
+  template:
+    metadata:
+      labels:
+        app: mongodb-rate
+        app.kubernetes.io/part-of: hotel-reservation
+    spec:
+      nodeSelector:
+        role: sut
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: mongo
+          image: registry.lab:5010/prac-sus/mongo:5.0.31
+          args: ["--wiredTigerCacheSizeGB", "0.25"]
+          ports:
+            - containerPort: 27017
+          readinessProbe:
+            tcpSocket:
+              port: 27017
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          volumeMounts:
+            - name: db
+              mountPath: /data/db
+      volumes:
+        - name: db
+          emptyDir:
+            sizeLimit: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongodb-rate
+  namespace: hotel-res
+spec:
+  selector:
+    app: mongodb-rate
+  ports:
+    - port: 27017
+      targetPort: 27017
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mongodb-recommendation
+  namespace: hotel-res
+  labels:
+    app: mongodb-recommendation
+    app.kubernetes.io/part-of: hotel-reservation
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mongodb-recommendation
+  template:
+    metadata:
+      labels:
+        app: mongodb-recommendation
+        app.kubernetes.io/part-of: hotel-reservation
+    spec:
+      nodeSelector:
+        role: sut
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: mongo
+          image: registry.lab:5010/prac-sus/mongo:5.0.31
+          args: ["--wiredTigerCacheSizeGB", "0.25"]
+          ports:
+            - containerPort: 27017
+          readinessProbe:
+            tcpSocket:
+              port: 27017
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          volumeMounts:
+            - name: db
+              mountPath: /data/db
+      volumes:
+        - name: db
+          emptyDir:
+            sizeLimit: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongodb-recommendation
+  namespace: hotel-res
+spec:
+  selector:
+    app: mongodb-recommendation
+  ports:
+    - port: 27017
+      targetPort: 27017
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mongodb-reservation
+  namespace: hotel-res
+  labels:
+    app: mongodb-reservation
+    app.kubernetes.io/part-of: hotel-reservation
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mongodb-reservation
+  template:
+    metadata:
+      labels:
+        app: mongodb-reservation
+        app.kubernetes.io/part-of: hotel-reservation
+    spec:
+      nodeSelector:
+        role: sut
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: mongo
+          image: registry.lab:5010/prac-sus/mongo:5.0.31
+          args: ["--wiredTigerCacheSizeGB", "0.25"]
+          ports:
+            - containerPort: 27017
+          readinessProbe:
+            tcpSocket:
+              port: 27017
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          volumeMounts:
+            - name: db
+              mountPath: /data/db
+      volumes:
+        - name: db
+          emptyDir:
+            sizeLimit: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongodb-reservation
+  namespace: hotel-res
+spec:
+  selector:
+    app: mongodb-reservation
+  ports:
+    - port: 27017
+      targetPort: 27017
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mongodb-user
+  namespace: hotel-res
+  labels:
+    app: mongodb-user
+    app.kubernetes.io/part-of: hotel-reservation
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mongodb-user
+  template:
+    metadata:
+      labels:
+        app: mongodb-user
+        app.kubernetes.io/part-of: hotel-reservation
+    spec:
+      nodeSelector:
+        role: sut
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: mongo
+          image: registry.lab:5010/prac-sus/mongo:5.0.31
+          args: ["--wiredTigerCacheSizeGB", "0.25"]
+          ports:
+            - containerPort: 27017
+          readinessProbe:
+            tcpSocket:
+              port: 27017
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          volumeMounts:
+            - name: db
+              mountPath: /data/db
+      volumes:
+        - name: db
+          emptyDir:
+            sizeLimit: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongodb-user
+  namespace: hotel-res
+spec:
+  selector:
+    app: mongodb-user
+  ports:
+    - port: 27017
+      targetPort: 27017
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mongodb-review
+  namespace: hotel-res
+  labels:
+    app: mongodb-review
+    app.kubernetes.io/part-of: hotel-reservation
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mongodb-review
+  template:
+    metadata:
+      labels:
+        app: mongodb-review
+        app.kubernetes.io/part-of: hotel-reservation
+    spec:
+      nodeSelector:
+        role: sut
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: mongo
+          image: registry.lab:5010/prac-sus/mongo:5.0.31
+          args: ["--wiredTigerCacheSizeGB", "0.25"]
+          ports:
+            - containerPort: 27017
+          readinessProbe:
+            tcpSocket:
+              port: 27017
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          volumeMounts:
+            - name: db
+              mountPath: /data/db
+      volumes:
+        - name: db
+          emptyDir:
+            sizeLimit: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongodb-review
+  namespace: hotel-res
+spec:
+  selector:
+    app: mongodb-review
+  ports:
+    - port: 27017
+      targetPort: 27017
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mongodb-attractions
+  namespace: hotel-res
+  labels:
+    app: mongodb-attractions
+    app.kubernetes.io/part-of: hotel-reservation
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mongodb-attractions
+  template:
+    metadata:
+      labels:
+        app: mongodb-attractions
+        app.kubernetes.io/part-of: hotel-reservation
+    spec:
+      nodeSelector:
+        role: sut
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: mongo
+          image: registry.lab:5010/prac-sus/mongo:5.0.31
+          args: ["--wiredTigerCacheSizeGB", "0.25"]
+          ports:
+            - containerPort: 27017
+          readinessProbe:
+            tcpSocket:
+              port: 27017
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          volumeMounts:
+            - name: db
+              mountPath: /data/db
+      volumes:
+        - name: db
+          emptyDir:
+            sizeLimit: 2Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongodb-attractions
+  namespace: hotel-res
+spec:
+  selector:
+    app: mongodb-attractions
+  ports:
+    - port: 27017
+      targetPort: 27017
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: memcached-profile
+  namespace: hotel-res
+  labels:
+    app: memcached-profile
+    app.kubernetes.io/part-of: hotel-reservation
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: memcached-profile
+  template:
+    metadata:
+      labels:
+        app: memcached-profile
+        app.kubernetes.io/part-of: hotel-reservation
+    spec:
+      nodeSelector:
+        role: sut
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: memcached
+          image: registry.lab:5010/prac-sus/memcached:1.6.38
+          args: ["-m", "128", "-t", "2"]
+          ports:
+            - containerPort: 11211
+          readinessProbe:
+            tcpSocket:
+              port: 11211
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 160Mi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: memcached-profile
+  namespace: hotel-res
+spec:
+  selector:
+    app: memcached-profile
+  ports:
+    - port: 11211
+      targetPort: 11211
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: memcached-rate
+  namespace: hotel-res
+  labels:
+    app: memcached-rate
+    app.kubernetes.io/part-of: hotel-reservation
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: memcached-rate
+  template:
+    metadata:
+      labels:
+        app: memcached-rate
+        app.kubernetes.io/part-of: hotel-reservation
+    spec:
+      nodeSelector:
+        role: sut
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: memcached
+          image: registry.lab:5010/prac-sus/memcached:1.6.38
+          args: ["-m", "128", "-t", "2"]
+          ports:
+            - containerPort: 11211
+          readinessProbe:
+            tcpSocket:
+              port: 11211
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 160Mi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: memcached-rate
+  namespace: hotel-res
+spec:
+  selector:
+    app: memcached-rate
+  ports:
+    - port: 11211
+      targetPort: 11211
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: memcached-review
+  namespace: hotel-res
+  labels:
+    app: memcached-review
+    app.kubernetes.io/part-of: hotel-reservation
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: memcached-review
+  template:
+    metadata:
+      labels:
+        app: memcached-review
+        app.kubernetes.io/part-of: hotel-reservation
+    spec:
+      nodeSelector:
+        role: sut
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: memcached
+          image: registry.lab:5010/prac-sus/memcached:1.6.38
+          args: ["-m", "128", "-t", "2"]
+          ports:
+            - containerPort: 11211
+          readinessProbe:
+            tcpSocket:
+              port: 11211
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 160Mi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: memcached-review
+  namespace: hotel-res
+spec:
+  selector:
+    app: memcached-review
+  ports:
+    - port: 11211
+      targetPort: 11211
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: memcached-reserve
+  namespace: hotel-res
+  labels:
+    app: memcached-reserve
+    app.kubernetes.io/part-of: hotel-reservation
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: memcached-reserve
+  template:
+    metadata:
+      labels:
+        app: memcached-reserve
+        app.kubernetes.io/part-of: hotel-reservation
+    spec:
+      nodeSelector:
+        role: sut
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: memcached
+          image: registry.lab:5010/prac-sus/memcached:1.6.38
+          args: ["-m", "128", "-t", "2"]
+          ports:
+            - containerPort: 11211
+          readinessProbe:
+            tcpSocket:
+              port: 11211
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 160Mi
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: memcached-reserve
+  namespace: hotel-res
+spec:
+  selector:
+    app: memcached-reserve
+  ports:
+    - port: 11211
+      targetPort: 11211
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: hotel-res
+  labels:
+    app: frontend
+    app.kubernetes.io/part-of: hotel-reservation
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+        app.kubernetes.io/part-of: hotel-reservation
+    spec:
+      nodeSelector:
+        role: sut
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: frontend
+          image: registry.lab:5010/prac-sus/hotel-reservation:6ecb097
+          command: ["frontend"]
+          env:
+            - {name: TLS, value: "0"}
+            - {name: GC, value: "100"}
+            - {name: JAEGER_SAMPLE_RATIO, value: "0.01"}
+            - {name: MEMC_TIMEOUT, value: "2"}
+            - {name: LOG_LEVEL, value: "INFO"}
+          ports:
+            - containerPort: 5000
+          readinessProbe:
+            tcpSocket:
+              port: 5000
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: search
+  namespace: hotel-res
+  labels:
+    app: search
+    app.kubernetes.io/part-of: hotel-reservation
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: search
+  template:
+    metadata:
+      labels:
+        app: search
+        app.kubernetes.io/part-of: hotel-reservation
+    spec:
+      nodeSelector:
+        role: sut
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: search
+          image: registry.lab:5010/prac-sus/hotel-reservation:6ecb097
+          command: ["search"]
+          env:
+            - {name: TLS, value: "0"}
+            - {name: GC, value: "100"}
+            - {name: JAEGER_SAMPLE_RATIO, value: "0.01"}
+            - {name: MEMC_TIMEOUT, value: "2"}
+            - {name: LOG_LEVEL, value: "INFO"}
+          ports:
+            - containerPort: 8082
+          readinessProbe:
+            tcpSocket:
+              port: 8082
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: geo
+  namespace: hotel-res
+  labels:
+    app: geo
+    app.kubernetes.io/part-of: hotel-reservation
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: geo
+  template:
+    metadata:
+      labels:
+        app: geo
+        app.kubernetes.io/part-of: hotel-reservation
+    spec:
+      nodeSelector:
+        role: sut
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: geo
+          image: registry.lab:5010/prac-sus/hotel-reservation:6ecb097
+          command: ["geo"]
+          env:
+            - {name: TLS, value: "0"}
+            - {name: GC, value: "100"}
+            - {name: JAEGER_SAMPLE_RATIO, value: "0.01"}
+            - {name: MEMC_TIMEOUT, value: "2"}
+            - {name: LOG_LEVEL, value: "INFO"}
+          ports:
+            - containerPort: 8083
+          readinessProbe:
+            tcpSocket:
+              port: 8083
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: profile
+  namespace: hotel-res
+  labels:
+    app: profile
+    app.kubernetes.io/part-of: hotel-reservation
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: profile
+  template:
+    metadata:
+      labels:
+        app: profile
+        app.kubernetes.io/part-of: hotel-reservation
+    spec:
+      nodeSelector:
+        role: sut
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: profile
+          image: registry.lab:5010/prac-sus/hotel-reservation:6ecb097
+          command: ["profile"]
+          env:
+            - {name: TLS, value: "0"}
+            - {name: GC, value: "100"}
+            - {name: JAEGER_SAMPLE_RATIO, value: "0.01"}
+            - {name: MEMC_TIMEOUT, value: "2"}
+            - {name: LOG_LEVEL, value: "INFO"}
+          ports:
+            - containerPort: 8081
+          readinessProbe:
+            tcpSocket:
+              port: 8081
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rate
+  namespace: hotel-res
+  labels:
+    app: rate
+    app.kubernetes.io/part-of: hotel-reservation
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: rate
+  template:
+    metadata:
+      labels:
+        app: rate
+        app.kubernetes.io/part-of: hotel-reservation
+    spec:
+      nodeSelector:
+        role: sut
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: rate
+          image: registry.lab:5010/prac-sus/hotel-reservation:6ecb097
+          command: ["rate"]
+          env:
+            - {name: TLS, value: "0"}
+            - {name: GC, value: "100"}
+            - {name: JAEGER_SAMPLE_RATIO, value: "0.01"}
+            - {name: MEMC_TIMEOUT, value: "2"}
+            - {name: LOG_LEVEL, value: "INFO"}
+          ports:
+            - containerPort: 8084
+          readinessProbe:
+            tcpSocket:
+              port: 8084
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: recommendation
+  namespace: hotel-res
+  labels:
+    app: recommendation
+    app.kubernetes.io/part-of: hotel-reservation
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: recommendation
+  template:
+    metadata:
+      labels:
+        app: recommendation
+        app.kubernetes.io/part-of: hotel-reservation
+    spec:
+      nodeSelector:
+        role: sut
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: recommendation
+          image: registry.lab:5010/prac-sus/hotel-reservation:6ecb097
+          command: ["recommendation"]
+          env:
+            - {name: TLS, value: "0"}
+            - {name: GC, value: "100"}
+            - {name: JAEGER_SAMPLE_RATIO, value: "0.01"}
+            - {name: MEMC_TIMEOUT, value: "2"}
+            - {name: LOG_LEVEL, value: "INFO"}
+          ports:
+            - containerPort: 8085
+          readinessProbe:
+            tcpSocket:
+              port: 8085
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: user
+  namespace: hotel-res
+  labels:
+    app: user
+    app.kubernetes.io/part-of: hotel-reservation
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: user
+  template:
+    metadata:
+      labels:
+        app: user
+        app.kubernetes.io/part-of: hotel-reservation
+    spec:
+      nodeSelector:
+        role: sut
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: user
+          image: registry.lab:5010/prac-sus/hotel-reservation:6ecb097
+          command: ["user"]
+          env:
+            - {name: TLS, value: "0"}
+            - {name: GC, value: "100"}
+            - {name: JAEGER_SAMPLE_RATIO, value: "0.01"}
+            - {name: MEMC_TIMEOUT, value: "2"}
+            - {name: LOG_LEVEL, value: "INFO"}
+          ports:
+            - containerPort: 8086
+          readinessProbe:
+            tcpSocket:
+              port: 8086
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reservation
+  namespace: hotel-res
+  labels:
+    app: reservation
+    app.kubernetes.io/part-of: hotel-reservation
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: reservation
+  template:
+    metadata:
+      labels:
+        app: reservation
+        app.kubernetes.io/part-of: hotel-reservation
+    spec:
+      nodeSelector:
+        role: sut
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: reservation
+          image: registry.lab:5010/prac-sus/hotel-reservation:6ecb097
+          command: ["reservation"]
+          env:
+            - {name: TLS, value: "0"}
+            - {name: GC, value: "100"}
+            - {name: JAEGER_SAMPLE_RATIO, value: "0.01"}
+            - {name: MEMC_TIMEOUT, value: "2"}
+            - {name: LOG_LEVEL, value: "INFO"}
+          ports:
+            - containerPort: 8087
+          readinessProbe:
+            tcpSocket:
+              port: 8087
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: review
+  namespace: hotel-res
+  labels:
+    app: review
+    app.kubernetes.io/part-of: hotel-reservation
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: review
+  template:
+    metadata:
+      labels:
+        app: review
+        app.kubernetes.io/part-of: hotel-reservation
+    spec:
+      nodeSelector:
+        role: sut
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: review
+          image: registry.lab:5010/prac-sus/hotel-reservation:6ecb097
+          command: ["review"]
+          env:
+            - {name: TLS, value: "0"}
+            - {name: GC, value: "100"}
+            - {name: JAEGER_SAMPLE_RATIO, value: "0.01"}
+            - {name: MEMC_TIMEOUT, value: "2"}
+            - {name: LOG_LEVEL, value: "INFO"}
+          ports:
+            - containerPort: 8088
+          readinessProbe:
+            tcpSocket:
+              port: 8088
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: attractions
+  namespace: hotel-res
+  labels:
+    app: attractions
+    app.kubernetes.io/part-of: hotel-reservation
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: attractions
+  template:
+    metadata:
+      labels:
+        app: attractions
+        app.kubernetes.io/part-of: hotel-reservation
+    spec:
+      nodeSelector:
+        role: sut
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      containers:
+        - name: attractions
+          image: registry.lab:5010/prac-sus/hotel-reservation:6ecb097
+          command: ["attractions"]
+          env:
+            - {name: TLS, value: "0"}
+            - {name: GC, value: "100"}
+            - {name: JAEGER_SAMPLE_RATIO, value: "0.01"}
+            - {name: MEMC_TIMEOUT, value: "2"}
+            - {name: LOG_LEVEL, value: "INFO"}
+          ports:
+            - containerPort: 8089
+          readinessProbe:
+            tcpSocket:
+              port: 8089
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: hotel-res
+spec:
+  selector:
+    app: frontend
+  ports:
+    - port: 5000
+      targetPort: 5000
+      protocol: TCP
