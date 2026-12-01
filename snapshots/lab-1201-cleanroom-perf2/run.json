@@ -1,0 +1,19 @@
+{
+  "snapshot": "lab-1201-cleanroom-perf2",
+  "fetched_from": "lab:lab-runs/20261201-1421/",
+  "node": "sut-02",
+  "cp": "cp-02",
+  "tuning": "clean-room",
+  "tuning_detected_from": "every core at 2.20 GHz for the whole run",
+  "perf": "yes",
+  "range": "2026-12-01T14:21:41Z..2026-12-01T14:39:49Z",
+  "jobs": [
+    {
+      "job": "cpu-bound",
+      "round": 1,
+      "start": "2026-12-01T14:21:41Z",
+      "end": "2026-12-01T14:38:45Z"
+    }
+  ],
+  "fetched_at": "2026-12-01T14:40:13Z"
+}
