@@ -1,0 +1,322 @@
+Storage backing /scratch:
+TARGET   SOURCE                                                                                                          FSTYPE OPTIONS
+/scratch /dev/mapper/vg_data-kubelet[/pods/f3d74379-7fad-4816-8404-ee576a866f9c/volumes/kubernetes.io~empty-dir/scratch] ext4   rw,noatime
+Preparing 4 GiB test file before measurement
+prepare: (g=0): rw=write, bs=(R) 1024KiB-1024KiB, (W) 1024KiB-1024KiB, (T) 1024KiB-1024KiB, ioengine=libaio, iodepth=32
+fio-3.39
+Starting 1 process
+prepare: Laying out IO file (1 file / 4096MiB)
+
+prepare: (groupid=0, jobs=1): err= 0: pid=1206: Mon Nov 30 23:19:39 2026
+  write: IOPS=2470, BW=2470MiB/s (2590MB/s)(4096MiB/1658msec); 0 zone resets
+    slat (usec): min=30, max=374, avg=75.81, stdev=39.40
+    clat (usec): min=1863, max=25515, avg=12797.63, stdev=1806.17
+     lat (usec): min=1930, max=25566, avg=12873.44, stdev=1806.03
+    clat percentiles (usec):
+     |  1.00th=[ 5669],  5.00th=[12125], 10.00th=[12125], 20.00th=[12256],
+     | 30.00th=[12387], 40.00th=[12518], 50.00th=[12780], 60.00th=[12780],
+     | 70.00th=[13042], 80.00th=[13304], 90.00th=[13698], 95.00th=[13960],
+     | 99.00th=[21365], 99.50th=[22938], 99.90th=[24511], 99.95th=[24773],
+     | 99.99th=[25560]
+   bw (  MiB/s): min= 2482, max= 2496, per=100.00%, avg=2488.67, stdev= 7.02, samples=3
+   iops        : min= 2482, max= 2496, avg=2488.67, stdev= 7.02, samples=3
+  lat (msec)   : 2=0.17%, 4=0.24%, 10=2.39%, 20=95.87%, 50=1.32%
+  cpu          : usr=10.08%, sys=10.62%, ctx=4069, majf=0, minf=10
+  IO depths    : 1=0.1%, 2=0.1%, 4=0.1%, 8=0.2%, 16=0.4%, 32=99.2%, >=64=0.0%
+     submit    : 0=0.0%, 4=100.0%, 8=0.0%, 16=0.0%, 32=0.0%, 64=0.0%, >=64=0.0%
+     complete  : 0=0.0%, 4=100.0%, 8=0.0%, 16=0.0%, 32=0.1%, 64=0.0%, >=64=0.0%
+     issued rwts: total=0,4096,0,0 short=0,0,0,0 dropped=0,0,0,0
+     latency   : target=0, window=0, percentile=100.00%, depth=32
+
+Run status group 0 (all jobs):
+  WRITE: bw=2470MiB/s (2590MB/s), 2470MiB/s-2470MiB/s (2590MB/s-2590MB/s), io=4096MiB (4295MB), run=1658-1658msec
+
+Disk stats (read/write):
+    dm-3: ios=0/4047, sectors=0/8288256, merge=0/0, ticks=0/51596, in_queue=51596, util=93.67%, aggrios=0/32772, aggsectors=0/8388960, aggrmerge=0/41, aggrticks=0/411598, aggrin_queue=411604, aggrutil=86.70%
+  nvme1n1: ios=0/32772, sectors=0/8388960, merge=0/41, ticks=0/411598, in_queue=411604, util=86.70%
+2026-11-30T23:19:39Z idle start
+2026-11-30T23:21:09Z cpu-memory cpu=4 stream=4 depth=0 start
+stress-ng: info:  [1210] setting to a 3 mins run per stressor
+stress-ng: info:  [1210] dispatching hogs: 4 cpu, 4 stream
+stress-ng: info:  [1210] note: /proc/sys/kernel/sched_autogroup_enabled is 1 and this can impact scheduling throughput for processes not attached to a tty. Setting this to 0 may improve performance metrics
+stress-ng: info:  [1215] stream: stressor loosely based on a variant of the STREAM benchmark code
+stress-ng: info:  [1215] stream: do NOT submit any of these results to the STREAM benchmark results
+stress-ng: info:  [1215] stream: Using cache size of 14080K
+stress-ng: info:  [1217] stream: memory rate: 7608.32 MB read/sec, 5072.21 MB write/sec, 664.82 double precision Mflop/sec (instance 2)
+stress-ng: info:  [1216] stream: memory rate: 7892.72 MB read/sec, 5261.82 MB write/sec, 689.68 double precision Mflop/sec (instance 1)
+stress-ng: info:  [1215] stream: memory rate: 7751.95 MB read/sec, 5167.97 MB write/sec, 677.38 double precision Mflop/sec (instance 0)
+stress-ng: info:  [1218] stream: memory rate: 7782.69 MB read/sec, 5188.46 MB write/sec, 680.06 double precision Mflop/sec (instance 3)
+stress-ng: metrc: [1210] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [1210]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [1210] cpu              840885    180.00    719.98      0.02      4671.53        1167.90
+stress-ng: metrc: [1210] stream            67313    180.01    719.97      0.05       373.94          93.49
+stress-ng: info:  [1210] skipped: 0
+stress-ng: info:  [1210] passed: 8: cpu (4) stream (4)
+stress-ng: info:  [1210] failed: 0
+stress-ng: info:  [1210] metrics untrustworthy: 0
+stress-ng: info:  [1210] successful run completed in 3 mins
+2026-11-30T23:24:09Z cooldown start
+2026-11-30T23:24:39Z cpu-io cpu=4 stream=0 depth=8 start
+stress-ng: info:  [1222] setting to a 3 mins run per stressor
+stress-ng: info:  [1222] dispatching hogs: 4 cpu
+stress-ng: info:  [1222] note: /proc/sys/kernel/sched_autogroup_enabled is 1 and this can impact scheduling throughput for processes not attached to a tty. Setting this to 0 may improve performance metrics
+cpu-io: (g=0): rw=randrw, bs=(R) 4096B-4096B, (W) 4096B-4096B, (T) 4096B-4096B, ioengine=libaio, iodepth=8
+fio-3.39
+Starting 1 process
+stress-ng: metrc: [1222] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [1222]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [1222] cpu              843149    180.00    719.99      0.01      4684.08        1171.03
+stress-ng: info:  [1222] skipped: 0
+stress-ng: info:  [1222] passed: 4: cpu (4)
+stress-ng: info:  [1222] failed: 0
+stress-ng: info:  [1222] metrics untrustworthy: 0
+stress-ng: info:  [1222] successful run completed in 3 mins
+
+cpu-io: (groupid=0, jobs=1): err= 0: pid=1249: Mon Nov 30 23:27:39 2026
+  read: IOPS=80.3k, BW=314MiB/s (329MB/s)(55.1GiB/180004msec)
+    slat (usec): min=2, max=1001, avg= 4.10, stdev= 2.53
+    clat (usec): min=8, max=13914, avg=80.59, stdev=84.67
+     lat (usec): min=42, max=13947, avg=84.69, stdev=84.67
+    clat percentiles (usec):
+     |  1.00th=[   46],  5.00th=[   48], 10.00th=[   50], 20.00th=[   53],
+     | 30.00th=[   57], 40.00th=[   60], 50.00th=[   65], 60.00th=[   71],
+     | 70.00th=[   79], 80.00th=[   90], 90.00th=[  117], 95.00th=[  169],
+     | 99.00th=[  293], 99.50th=[  314], 99.90th=[  478], 99.95th=[ 2474],
+     | 99.99th=[ 3097]
+   bw (  KiB/s): min=263568, max=344160, per=100.00%, avg=321265.98, stdev=18317.03, samples=359
+   iops        : min=65892, max=86040, avg=80316.50, stdev=4579.25, samples=359
+  write: IOPS=34.4k, BW=134MiB/s (141MB/s)(23.6GiB/180004msec); 0 zone resets
+    slat (usec): min=2, max=976, avg= 4.45, stdev= 2.76
+    clat (nsec): min=1128, max=13878k, avg=27893.58, stdev=17173.33
+     lat (usec): min=13, max=13894, avg=32.34, stdev=17.70
+    clat percentiles (usec):
+     |  1.00th=[   13],  5.00th=[   14], 10.00th=[   15], 20.00th=[   19],
+     | 30.00th=[   21], 40.00th=[   24], 50.00th=[   26], 60.00th=[   29],
+     | 70.00th=[   32], 80.00th=[   37], 90.00th=[   43], 95.00th=[   48],
+     | 99.00th=[   70], 99.50th=[   89], 99.90th=[  114], 99.95th=[  124],
+     | 99.99th=[  392]
+   bw (  KiB/s): min=112840, max=148264, per=100.00%, avg=137736.13, stdev=7818.94, samples=359
+   iops        : min=28210, max=37066, avg=34434.04, stdev=1954.73, samples=359
+  lat (usec)   : 2=0.01%, 4=0.01%, 10=0.01%, 20=7.97%, 50=28.44%
+  lat (usec)   : 100=53.48%, 250=8.62%, 500=1.41%, 750=0.01%, 1000=0.01%
+  lat (msec)   : 2=0.01%, 4=0.05%, 10=0.01%, 20=0.01%
+  cpu          : usr=23.77%, sys=49.61%, ctx=7560406, majf=0, minf=12
+  IO depths    : 1=0.1%, 2=0.1%, 4=0.1%, 8=100.0%, 16=0.0%, 32=0.0%, >=64=0.0%
+     submit    : 0=0.0%, 4=100.0%, 8=0.0%, 16=0.0%, 32=0.0%, 64=0.0%, >=64=0.0%
+     complete  : 0=0.0%, 4=100.0%, 8=0.1%, 16=0.0%, 32=0.0%, 64=0.0%, >=64=0.0%
+     issued rwts: total=14450715,6195520,0,0 short=0,0,0,0 dropped=0,0,0,0
+     latency   : target=0, window=0, percentile=100.00%, depth=8
+
+Run status group 0 (all jobs):
+   READ: bw=314MiB/s (329MB/s), 314MiB/s-314MiB/s (329MB/s-329MB/s), io=55.1GiB (59.2GB), run=180004-180004msec
+  WRITE: bw=134MiB/s (141MB/s), 134MiB/s-134MiB/s (141MB/s-141MB/s), io=23.6GiB (25.4GB), run=180004-180004msec
+
+Disk stats (read/write):
+    dm-3: ios=14441404/6191560, sectors=115531232/49532200, merge=0/0, ticks=993796/53404, in_queue=1047200, util=99.64%, aggrios=14450715/6195628, aggsectors=115605720/49565024, aggrmerge=0/36, aggrticks=1018618/58822, aggrin_queue=1077487, aggrutil=89.72%
+  nvme1n1: ios=14450715/6195628, sectors=115605720/49565024, merge=0/36, ticks=1018618/58822, in_queue=1077487, util=89.72%
+2026-11-30T23:27:39Z cooldown start
+2026-11-30T23:28:09Z memory-io cpu=0 stream=4 depth=8 start
+stress-ng: info:  [1253] setting to a 3 mins run per stressor
+stress-ng: info:  [1253] dispatching hogs: 4 stream
+stress-ng: info:  [1253] note: /proc/sys/kernel/sched_autogroup_enabled is 1 and this can impact scheduling throughput for processes not attached to a tty. Setting this to 0 may improve performance metrics
+stress-ng: info:  [1255] stream: stressor loosely based on a variant of the STREAM benchmark code
+stress-ng: info:  [1255] stream: do NOT submit any of these results to the STREAM benchmark results
+stress-ng: info:  [1255] stream: Using cache size of 14080K
+memory-io: (g=0): rw=randrw, bs=(R) 4096B-4096B, (W) 4096B-4096B, (T) 4096B-4096B, ioengine=libaio, iodepth=8
+fio-3.39
+Starting 1 process
+stress-ng: info:  [1258] stream: memory rate: 7858.82 MB read/sec, 5239.21 MB write/sec, 686.71 double precision Mflop/sec (instance 3)
+stress-ng: info:  [1255] stream: memory rate: 7806.87 MB read/sec, 5204.58 MB write/sec, 682.17 double precision Mflop/sec (instance 0)
+stress-ng: info:  [1257] stream: memory rate: 7867.33 MB read/sec, 5244.89 MB write/sec, 687.46 double precision Mflop/sec (instance 2)
+stress-ng: info:  [1256] stream: memory rate: 7830.85 MB read/sec, 5220.57 MB write/sec, 684.27 double precision Mflop/sec (instance 1)
+stress-ng: metrc: [1253] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [1253]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [1253] stream            68023    180.01    719.96      0.06       377.89          94.47
+stress-ng: info:  [1253] skipped: 0
+stress-ng: info:  [1253] passed: 4: stream (4)
+stress-ng: info:  [1253] failed: 0
+stress-ng: info:  [1253] metrics untrustworthy: 0
+stress-ng: info:  [1253] successful run completed in 3 mins
+
+memory-io: (groupid=0, jobs=1): err= 0: pid=1280: Mon Nov 30 23:31:09 2026
+  read: IOPS=79.7k, BW=312MiB/s (327MB/s)(54.8GiB/180004msec)
+    slat (usec): min=2, max=891, avg= 4.15, stdev= 2.68
+    clat (usec): min=8, max=13935, avg=80.68, stdev=83.69
+     lat (usec): min=45, max=13974, avg=84.83, stdev=83.69
+    clat percentiles (usec):
+     |  1.00th=[   46],  5.00th=[   48], 10.00th=[   50], 20.00th=[   53],
+     | 30.00th=[   57], 40.00th=[   61], 50.00th=[   65], 60.00th=[   72],
+     | 70.00th=[   80], 80.00th=[   91], 90.00th=[  116], 95.00th=[  167],
+     | 99.00th=[  289], 99.50th=[  314], 99.90th=[  482], 99.95th=[ 2474],
+     | 99.99th=[ 3097]
+   bw (  KiB/s): min=264640, max=338992, per=100.00%, avg=319188.61, stdev=18045.45, samples=359
+   iops        : min=66160, max=84748, avg=79797.17, stdev=4511.39, samples=359
+  write: IOPS=34.2k, BW=134MiB/s (140MB/s)(23.5GiB/180004msec); 0 zone resets
+    slat (usec): min=2, max=174, avg= 4.61, stdev= 2.96
+    clat (nsec): min=1222, max=13892k, avg=28758.16, stdev=17836.19
+     lat (usec): min=13, max=13913, avg=33.37, stdev=18.46
+    clat percentiles (usec):
+     |  1.00th=[   13],  5.00th=[   14], 10.00th=[   16], 20.00th=[   19],
+     | 30.00th=[   22], 40.00th=[   24], 50.00th=[   27], 60.00th=[   30],
+     | 70.00th=[   33], 80.00th=[   38], 90.00th=[   44], 95.00th=[   50],
+     | 99.00th=[   76], 99.50th=[   97], 99.90th=[  126], 99.95th=[  139],
+     | 99.99th=[  408]
+   bw (  KiB/s): min=113232, max=145376, per=100.00%, avg=136841.94, stdev=7698.77, samples=359
+   iops        : min=28306, max=36344, avg=34210.49, stdev=1924.71, samples=359
+  lat (usec)   : 2=0.01%, 4=0.01%, 10=0.02%, 20=7.61%, 50=28.10%
+  lat (usec)   : 100=54.01%, 250=8.92%, 500=1.27%, 750=0.01%, 1000=0.01%
+  lat (msec)   : 2=0.01%, 4=0.04%, 20=0.01%
+  cpu          : usr=23.88%, sys=50.31%, ctx=7412645, majf=0, minf=12
+  IO depths    : 1=0.1%, 2=0.1%, 4=0.1%, 8=100.0%, 16=0.0%, 32=0.0%, >=64=0.0%
+     submit    : 0=0.0%, 4=100.0%, 8=0.0%, 16=0.0%, 32=0.0%, 64=0.0%, >=64=0.0%
+     complete  : 0=0.0%, 4=100.0%, 8=0.1%, 16=0.0%, 32=0.0%, 64=0.0%, >=64=0.0%
+     issued rwts: total=14354814,6154270,0,0 short=0,0,0,0 dropped=0,0,0,0
+     latency   : target=0, window=0, percentile=100.00%, depth=8
+
+Run status group 0 (all jobs):
+   READ: bw=312MiB/s (327MB/s), 312MiB/s-312MiB/s (327MB/s-327MB/s), io=54.8GiB (58.8GB), run=180004-180004msec
+  WRITE: bw=134MiB/s (140MB/s), 134MiB/s-134MiB/s (140MB/s-140MB/s), io=23.5GiB (25.2GB), run=180004-180004msec
+
+Disk stats (read/write):
+    dm-3: ios=14345336/6150282, sectors=114762688/49201976, merge=0/0, ticks=787812/43608, in_queue=831420, util=96.52%, aggrios=14354814/6154378, aggsectors=114838512/49235024, aggrmerge=0/36, aggrticks=1004495/59346, aggrin_queue=1063885, aggrutil=73.31%
+  nvme1n1: ios=14354814/6154378, sectors=114838512/49235024, merge=0/36, ticks=1004495/59346, in_queue=1063885, util=73.31%
+2026-11-30T23:31:09Z cooldown start
+2026-11-30T23:31:39Z all cpu=4 stream=4 depth=8 start
+stress-ng: info:  [1284] setting to a 3 mins run per stressor
+stress-ng: info:  [1284] dispatching hogs: 4 cpu, 4 stream
+stress-ng: info:  [1284] note: /proc/sys/kernel/sched_autogroup_enabled is 1 and this can impact scheduling throughput for processes not attached to a tty. Setting this to 0 may improve performance metrics
+stress-ng: info:  [1290] stream: stressor loosely based on a variant of the STREAM benchmark code
+stress-ng: info:  [1290] stream: do NOT submit any of these results to the STREAM benchmark results
+stress-ng: info:  [1290] stream: Using cache size of 14080K
+all: (g=0): rw=randrw, bs=(R) 4096B-4096B, (W) 4096B-4096B, (T) 4096B-4096B, ioengine=libaio, iodepth=8
+fio-3.39
+Starting 1 process
+stress-ng: info:  [1293] stream: memory rate: 7571.85 MB read/sec, 5047.90 MB write/sec, 661.64 double precision Mflop/sec (instance 3)
+stress-ng: info:  [1292] stream: memory rate: 7788.68 MB read/sec, 5192.45 MB write/sec, 680.59 double precision Mflop/sec (instance 2)
+stress-ng: info:  [1290] stream: memory rate: 7576.40 MB read/sec, 5050.93 MB write/sec, 662.04 double precision Mflop/sec (instance 0)
+stress-ng: info:  [1291] stream: memory rate: 7644.39 MB read/sec, 5096.26 MB write/sec, 667.98 double precision Mflop/sec (instance 1)
+stress-ng: metrc: [1284] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [1284]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [1284] cpu              802731    180.00    719.96      0.02      4459.56        1114.92
+stress-ng: metrc: [1284] stream            66329    180.01    719.97      0.05       368.48          92.12
+stress-ng: info:  [1284] skipped: 0
+stress-ng: info:  [1284] passed: 8: cpu (4) stream (4)
+stress-ng: info:  [1284] failed: 0
+stress-ng: info:  [1284] metrics untrustworthy: 0
+stress-ng: info:  [1284] successful run completed in 3 mins
+
+all: (groupid=0, jobs=1): err= 0: pid=1315: Mon Nov 30 23:34:40 2026
+  read: IOPS=75.6k, BW=295MiB/s (310MB/s)(51.9GiB/180003msec)
+    slat (usec): min=2, max=1335, avg= 4.77, stdev= 3.04
+    clat (usec): min=20, max=13932, avg=83.02, stdev=82.39
+     lat (usec): min=45, max=13976, avg=87.79, stdev=82.46
+    clat percentiles (usec):
+     |  1.00th=[   46],  5.00th=[   49], 10.00th=[   51], 20.00th=[   56],
+     | 30.00th=[   60], 40.00th=[   64], 50.00th=[   70], 60.00th=[   76],
+     | 70.00th=[   84], 80.00th=[   94], 90.00th=[  117], 95.00th=[  159],
+     | 99.00th=[  285], 99.50th=[  310], 99.90th=[  478], 99.95th=[ 2442],
+     | 99.99th=[ 3097]
+   bw (  KiB/s): min=245016, max=330760, per=100.00%, avg=302529.00, stdev=17616.27, samples=359
+   iops        : min=61254, max=82690, avg=75632.26, stdev=4404.08, samples=359
+  write: IOPS=32.4k, BW=127MiB/s (133MB/s)(22.3GiB/180003msec); 0 zone resets
+    slat (usec): min=2, max=645, avg= 5.31, stdev= 3.47
+    clat (nsec): min=1139, max=13929k, avg=33627.25, stdev=19789.77
+     lat (usec): min=14, max=13949, avg=38.93, stdev=20.90
+    clat percentiles (usec):
+     |  1.00th=[   13],  5.00th=[   15], 10.00th=[   17], 20.00th=[   21],
+     | 30.00th=[   25], 40.00th=[   28], 50.00th=[   31], 60.00th=[   35],
+     | 70.00th=[   39], 80.00th=[   44], 90.00th=[   54], 95.00th=[   64],
+     | 99.00th=[   84], 99.50th=[   93], 99.90th=[  121], 99.95th=[  141],
+     | 99.99th=[  408]
+   bw (  KiB/s): min=104656, max=142624, per=100.00%, avg=129699.03, stdev=7563.16, samples=359
+   iops        : min=26164, max=35656, avg=32424.76, stdev=1890.79, samples=359
+  lat (usec)   : 2=0.01%, 10=0.01%, 20=5.41%, 50=26.00%, 100=57.22%
+  lat (usec)   : 250=10.14%, 500=1.17%, 750=0.01%, 1000=0.01%
+  lat (msec)   : 2=0.01%, 4=0.04%, 10=0.01%, 20=0.01%
+  cpu          : usr=24.77%, sys=52.72%, ctx=6678168, majf=0, minf=11
+  IO depths    : 1=0.1%, 2=0.1%, 4=0.1%, 8=100.0%, 16=0.0%, 32=0.0%, >=64=0.0%
+     submit    : 0=0.0%, 4=100.0%, 8=0.0%, 16=0.0%, 32=0.0%, 64=0.0%, >=64=0.0%
+     complete  : 0=0.0%, 4=100.0%, 8=0.1%, 16=0.0%, 32=0.0%, 64=0.0%, >=64=0.0%
+     issued rwts: total=13607249,5833651,0,0 short=0,0,0,0 dropped=0,0,0,0
+     latency   : target=0, window=0, percentile=100.00%, depth=8
+
+Run status group 0 (all jobs):
+   READ: bw=295MiB/s (310MB/s), 295MiB/s-295MiB/s (310MB/s-310MB/s), io=51.9GiB (55.7GB), run=180003-180003msec
+  WRITE: bw=127MiB/s (133MB/s), 127MiB/s-127MiB/s (133MB/s-133MB/s), io=22.3GiB (23.9GB), run=180003-180003msec
+
+Disk stats (read/write):
+    dm-3: ios=13597562/5829647, sectors=108780496/46636896, merge=0/0, ticks=921292/51660, in_queue=972952, util=99.45%, aggrios=13607249/5833759, aggsectors=108857992/46670072, aggrmerge=0/36, aggrticks=941329/57522, aggrin_queue=998893, aggrutil=90.57%
+  nvme1n1: ios=13607249/5833759, sectors=108857992/46670072, merge=0/36, ticks=941329/57522, in_queue=998893, util=90.57%
+2026-11-30T23:34:40Z cooldown start
+2026-11-30T23:35:10Z all-high cpu=8 stream=8 depth=32 start
+stress-ng: info:  [1319] setting to a 3 mins run per stressor
+stress-ng: info:  [1319] dispatching hogs: 8 cpu, 8 stream
+stress-ng: info:  [1319] note: /proc/sys/kernel/sched_autogroup_enabled is 1 and this can impact scheduling throughput for processes not attached to a tty. Setting this to 0 may improve performance metrics
+stress-ng: info:  [1329] stream: stressor loosely based on a variant of the STREAM benchmark code
+stress-ng: info:  [1329] stream: do NOT submit any of these results to the STREAM benchmark results
+stress-ng: info:  [1329] stream: Using cache size of 14080K
+all-high: (g=0): rw=randrw, bs=(R) 4096B-4096B, (W) 4096B-4096B, (T) 4096B-4096B, ioengine=libaio, iodepth=32
+fio-3.39
+Starting 1 process
+stress-ng: info:  [1336] stream: memory rate: 5481.90 MB read/sec, 3654.60 MB write/sec, 479.02 double precision Mflop/sec (instance 7)
+stress-ng: info:  [1334] stream: memory rate: 4753.16 MB read/sec, 3168.77 MB write/sec, 415.34 double precision Mflop/sec (instance 5)
+stress-ng: info:  [1335] stream: memory rate: 3797.62 MB read/sec, 2531.75 MB write/sec, 331.84 double precision Mflop/sec (instance 6)
+stress-ng: info:  [1331] stream: memory rate: 5398.31 MB read/sec, 3598.87 MB write/sec, 471.71 double precision Mflop/sec (instance 2)
+stress-ng: info:  [1330] stream: memory rate: 3620.66 MB read/sec, 2413.78 MB write/sec, 316.38 double precision Mflop/sec (instance 1)
+stress-ng: info:  [1332] stream: memory rate: 4652.17 MB read/sec, 3101.44 MB write/sec, 406.51 double precision Mflop/sec (instance 3)
+stress-ng: info:  [1333] stream: memory rate: 4760.01 MB read/sec, 3173.34 MB write/sec, 415.94 double precision Mflop/sec (instance 4)
+stress-ng: info:  [1329] stream: memory rate: 5081.40 MB read/sec, 3387.60 MB write/sec, 444.02 double precision Mflop/sec (instance 0)
+stress-ng: metrc: [1319] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [1319]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [1319] cpu             1203109    180.00   1439.47      0.06      6683.90         835.77
+stress-ng: metrc: [1319] stream           162940    180.00   1439.53      0.14       905.22         113.18
+stress-ng: info:  [1319] skipped: 0
+stress-ng: info:  [1319] passed: 16: cpu (8) stream (8)
+stress-ng: info:  [1319] failed: 0
+stress-ng: info:  [1319] metrics untrustworthy: 0
+stress-ng: info:  [1319] successful run completed in 3 mins
+
+all-high: (groupid=0, jobs=1): err= 0: pid=1358: Mon Nov 30 23:38:10 2026
+  read: IOPS=79.6k, BW=311MiB/s (326MB/s)(54.7GiB/180004msec)
+    slat (usec): min=2, max=4090, avg= 5.74, stdev= 6.61
+    clat (usec): min=23, max=14239, avg=287.45, stdev=136.00
+     lat (usec): min=45, max=14245, avg=293.19, stdev=136.79
+    clat percentiles (usec):
+     |  1.00th=[   98],  5.00th=[  184], 10.00th=[  198], 20.00th=[  212],
+     | 30.00th=[  225], 40.00th=[  239], 50.00th=[  269], 60.00th=[  310],
+     | 70.00th=[  334], 80.00th=[  359], 90.00th=[  388], 95.00th=[  416],
+     | 99.00th=[  515], 99.50th=[  570], 99.90th=[ 2606], 99.95th=[ 2999],
+     | 99.99th=[ 4113]
+   bw (  KiB/s): min=233424, max=408736, per=100.00%, avg=318501.85, stdev=68437.74, samples=359
+   iops        : min=58356, max=102184, avg=79625.41, stdev=17109.45, samples=359
+  write: IOPS=34.1k, BW=133MiB/s (140MB/s)(23.4GiB/180004msec); 0 zone resets
+    slat (usec): min=2, max=4040, avg= 6.57, stdev= 7.77
+    clat (usec): min=7, max=14001, avg=244.02, stdev=105.43
+     lat (usec): min=14, max=14031, avg=250.60, stdev=106.79
+    clat percentiles (usec):
+     |  1.00th=[  126],  5.00th=[  155], 10.00th=[  165], 20.00th=[  176],
+     | 30.00th=[  186], 40.00th=[  196], 50.00th=[  212], 60.00th=[  265],
+     | 70.00th=[  289], 80.00th=[  314], 90.00th=[  347], 95.00th=[  367],
+     | 99.00th=[  478], 99.50th=[  611], 99.90th=[  906], 99.95th=[ 1057],
+     | 99.99th=[ 4113]
+   bw (  KiB/s): min=100288, max=174616, per=100.00%, avg=136548.53, stdev=29212.97, samples=359
+   iops        : min=25072, max=43654, avg=34137.07, stdev=7303.25, samples=359
+  lat (usec)   : 10=0.01%, 20=0.03%, 50=0.11%, 100=0.79%, 250=47.70%
+  lat (usec)   : 500=50.26%, 750=0.87%, 1000=0.07%
+  lat (msec)   : 2=0.05%, 4=0.10%, 10=0.01%, 20=0.01%
+  cpu          : usr=27.16%, sys=59.50%, ctx=5737956, majf=0, minf=13
+  IO depths    : 1=0.1%, 2=0.1%, 4=0.1%, 8=0.1%, 16=0.1%, 32=100.0%, >=64=0.0%
+     submit    : 0=0.0%, 4=100.0%, 8=0.0%, 16=0.0%, 32=0.0%, 64=0.0%, >=64=0.0%
+     complete  : 0=0.0%, 4=100.0%, 8=0.0%, 16=0.0%, 32=0.1%, 64=0.0%, >=64=0.0%
+     issued rwts: total=14327572,6142527,0,0 short=0,0,0,0 dropped=0,0,0,0
+     latency   : target=0, window=0, percentile=100.00%, depth=32
+
+Run status group 0 (all jobs):
+   READ: bw=311MiB/s (326MB/s), 311MiB/s-311MiB/s (326MB/s-326MB/s), io=54.7GiB (58.7GB), run=180004-180004msec
+  WRITE: bw=133MiB/s (140MB/s), 133MiB/s-133MiB/s (140MB/s-140MB/s), io=23.4GiB (25.2GB), run=180004-180004msec
+
+Disk stats (read/write):
+    dm-3: ios=14320029/6139445, sectors=114560232/49115280, merge=0/0, ticks=1055196/56816, in_queue=1112012, util=99.27%, aggrios=14327572/6142635, aggsectors=114620576/49141080, aggrmerge=0/36, aggrticks=1061196/63559, aggrin_queue=1124799, aggrutil=92.56%
+  nvme1n1: ios=14327572/6142635, sectors=114620576/49141080, merge=0/36, ticks=1061196/63559, in_queue=1124799, util=92.56%
+2026-11-30T23:38:10Z idle start
+2026-11-30T23:39:40Z done

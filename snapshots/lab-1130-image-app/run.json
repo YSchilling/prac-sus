@@ -1,0 +1,20 @@
+{
+  "snapshot": "lab-1130-image-app",
+  "fetched_from": "lab:lab-runs/20261130-2340/",
+  "archive": "prometheus.tar.gz",
+  "node": "sut-01",
+  "cp": "cp-01",
+  "tuning": "default",
+  "tuning_detected_from": "core frequency ranged 0.80-3.00 GHz",
+  "perf": "yes",
+  "range": "2026-11-30T23:41:15Z..2026-11-30T23:47:57Z",
+  "jobs": [
+    {
+      "job": "image-app",
+      "round": 1,
+      "start": "2026-11-30T23:41:15Z",
+      "end": "2026-11-30T23:47:57Z"
+    }
+  ],
+  "fetched_at": null
+}

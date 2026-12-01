@@ -1,0 +1,12 @@
+run,node,phase,start,end
+mixed/r1,sut-01,idle,2026-11-30T23:19:59Z,2026-11-30T23:21:09Z
+mixed/r1,sut-01,cpu-memory-cpu4-stream4-depth0,2026-11-30T23:21:29Z,2026-11-30T23:24:09Z
+mixed/r1,sut-01,cooldown,2026-11-30T23:24:29Z,2026-11-30T23:24:39Z
+mixed/r1,sut-01,cpu-io-cpu4-stream0-depth8,2026-11-30T23:24:59Z,2026-11-30T23:27:39Z
+mixed/r1,sut-01,cooldown-2,2026-11-30T23:27:59Z,2026-11-30T23:28:09Z
+mixed/r1,sut-01,memory-io-cpu0-stream4-depth8,2026-11-30T23:28:29Z,2026-11-30T23:31:09Z
+mixed/r1,sut-01,cooldown-3,2026-11-30T23:31:29Z,2026-11-30T23:31:39Z
+mixed/r1,sut-01,all-cpu4-stream4-depth8,2026-11-30T23:31:59Z,2026-11-30T23:34:40Z
+mixed/r1,sut-01,cooldown-4,2026-11-30T23:35:00Z,2026-11-30T23:35:10Z
+mixed/r1,sut-01,all-high-cpu8-stream8-depth32,2026-11-30T23:35:30Z,2026-11-30T23:38:10Z
+mixed/r1,sut-01,idle-2,2026-11-30T23:38:30Z,2026-11-30T23:39:40Z

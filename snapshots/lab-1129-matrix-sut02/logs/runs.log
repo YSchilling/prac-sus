@@ -1,0 +1,8 @@
+2026-11-29T16:33:16Z start node=cp-01 sut=sut-02 perf=1
+2026-11-29T16:33:16Z round=1 job=image-app apply
+2026-11-29T16:39:57Z round=1 job=image-app complete
+2026-11-29T16:40:57Z round=1 job=mixed apply
+2026-11-29T17:01:28Z round=1 job=mixed complete
+2026-11-29T17:02:29Z round=2 job=image-app apply
+2026-11-29T17:09:07Z round=2 job=image-app complete
+2026-11-29T17:10:08Z node runs complete
