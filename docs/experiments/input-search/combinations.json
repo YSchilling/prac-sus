@@ -1,0 +1,202 @@
+{
+  "spread_bytes": [
+    "cpu_spread",
+    "disk_read_gbs",
+    "disk_write_gbs"
+  ],
+  "spread_time": [
+    "cpu_spread",
+    "disk_busy",
+    "disk_queue"
+  ],
+  "spread_bytes_time": [
+    "cpu_spread",
+    "disk_read_gbs",
+    "disk_write_gbs",
+    "disk_busy",
+    "disk_queue"
+  ],
+  "spread_ctx_ks": [
+    "cpu_spread",
+    "ctx_ks"
+  ],
+  "spread_sched_ks": [
+    "cpu_spread",
+    "sched_ks"
+  ],
+  "spread_sched_wait": [
+    "cpu_spread",
+    "sched_wait"
+  ],
+  "variance_bytes": [
+    "cpu_variance",
+    "disk_read_gbs",
+    "disk_write_gbs"
+  ],
+  "variance_time": [
+    "cpu_variance",
+    "disk_busy",
+    "disk_queue"
+  ],
+  "variance_bytes_time": [
+    "cpu_variance",
+    "disk_read_gbs",
+    "disk_write_gbs",
+    "disk_busy",
+    "disk_queue"
+  ],
+  "variance_ctx_ks": [
+    "cpu_variance",
+    "ctx_ks"
+  ],
+  "variance_sched_ks": [
+    "cpu_variance",
+    "sched_ks"
+  ],
+  "variance_sched_wait": [
+    "cpu_variance",
+    "sched_wait"
+  ],
+  "percore_bytes": [
+    "core_saturation",
+    "disk_read_gbs",
+    "disk_write_gbs"
+  ],
+  "percore_time": [
+    "core_saturation",
+    "disk_busy",
+    "disk_queue"
+  ],
+  "percore_bytes_time": [
+    "core_saturation",
+    "disk_read_gbs",
+    "disk_write_gbs",
+    "disk_busy",
+    "disk_queue"
+  ],
+  "percore_ctx_ks": [
+    "core_saturation",
+    "ctx_ks"
+  ],
+  "percore_sched_ks": [
+    "core_saturation",
+    "sched_ks"
+  ],
+  "percore_sched_wait": [
+    "core_saturation",
+    "sched_wait"
+  ],
+  "curve_bytes": [
+    "ratio_sq",
+    "ratio_cube",
+    "disk_read_gbs",
+    "disk_write_gbs"
+  ],
+  "curve_time": [
+    "ratio_sq",
+    "ratio_cube",
+    "disk_busy",
+    "disk_queue"
+  ],
+  "curve_bytes_time": [
+    "ratio_sq",
+    "ratio_cube",
+    "disk_read_gbs",
+    "disk_write_gbs",
+    "disk_busy",
+    "disk_queue"
+  ],
+  "curve_ctx_ks": [
+    "ratio_sq",
+    "ratio_cube",
+    "ctx_ks"
+  ],
+  "curve_sched_ks": [
+    "ratio_sq",
+    "ratio_cube",
+    "sched_ks"
+  ],
+  "curve_sched_wait": [
+    "ratio_sq",
+    "ratio_cube",
+    "sched_wait"
+  ],
+  "hinges_bytes": [
+    "cpu_hinge25",
+    "cpu_hinge50",
+    "cpu_hinge75",
+    "disk_read_gbs",
+    "disk_write_gbs"
+  ],
+  "hinges_time": [
+    "cpu_hinge25",
+    "cpu_hinge50",
+    "cpu_hinge75",
+    "disk_busy",
+    "disk_queue"
+  ],
+  "hinges_bytes_time": [
+    "cpu_hinge25",
+    "cpu_hinge50",
+    "cpu_hinge75",
+    "disk_read_gbs",
+    "disk_write_gbs",
+    "disk_busy",
+    "disk_queue"
+  ],
+  "hinges_ctx_ks": [
+    "cpu_hinge25",
+    "cpu_hinge50",
+    "cpu_hinge75",
+    "ctx_ks"
+  ],
+  "hinges_sched_ks": [
+    "cpu_hinge25",
+    "cpu_hinge50",
+    "cpu_hinge75",
+    "sched_ks"
+  ],
+  "hinges_sched_wait": [
+    "cpu_hinge25",
+    "cpu_hinge50",
+    "cpu_hinge75",
+    "sched_wait"
+  ],
+  "curve": [
+    "ratio_sq",
+    "ratio_cube"
+  ],
+  "hinges": [
+    "cpu_hinge25",
+    "cpu_hinge50",
+    "cpu_hinge75"
+  ],
+  "curve_cpu_spread_bytes": [
+    "ratio_sq",
+    "ratio_cube",
+    "cpu_spread",
+    "disk_read_gbs",
+    "disk_write_gbs"
+  ],
+  "curve_cpu_spread_time": [
+    "ratio_sq",
+    "ratio_cube",
+    "cpu_spread",
+    "disk_busy",
+    "disk_queue"
+  ],
+  "curve_core_saturation_bytes": [
+    "ratio_sq",
+    "ratio_cube",
+    "core_saturation",
+    "disk_read_gbs",
+    "disk_write_gbs"
+  ],
+  "curve_core_saturation_time": [
+    "ratio_sq",
+    "ratio_cube",
+    "core_saturation",
+    "disk_busy",
+    "disk_queue"
+  ]
+}

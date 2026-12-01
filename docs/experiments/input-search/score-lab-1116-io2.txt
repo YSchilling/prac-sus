@@ -1,0 +1,16 @@
+group 'Group B', step 10 s on a 10 s grid, 196 rows
+
+node power (pred_node_w)
+  node      zone          n     MAE W    RMSE W   MAPE %  energy %
+  sut-01    dram         98     0.748     0.861    32.38     +2.89
+  sut-01    package      98     1.807     2.424     8.61     +0.66
+
+active power (pred_active_w vs. sum of pod watts, approximate)
+  node      zone          n     MAE W    RMSE W   MAPE %  energy %
+  sut-01    dram         98     0.050     0.064   285.81    +57.62
+  sut-01    package      98     0.322     0.396   193.75    +61.14
+
+pod power (pred_pod_w, per pod and step)
+  node      zone          n     MAE W    RMSE W   MAPE %  energy %
+  sut-01    dram        586     0.011     0.034   218.08     -1.37
+  sut-01    package     586     0.068     0.207   165.58     +0.53

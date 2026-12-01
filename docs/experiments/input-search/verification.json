@@ -1,0 +1,20 @@
+[
+  {
+    "snapshot": "lab-1116",
+    "rows": 452,
+    "max_prediction_difference_w": 4.9890758191395435e-11,
+    "score_exit_code": 0
+  },
+  {
+    "snapshot": "lab-1116-io2",
+    "rows": 196,
+    "max_prediction_difference_w": 4.96367391633612e-11,
+    "score_exit_code": 0
+  },
+  {
+    "snapshot": "lab-1116-sut02",
+    "rows": 1818,
+    "max_prediction_difference_w": 5.000089231543825e-11,
+    "score_exit_code": 0
+  }
+]

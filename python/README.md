@@ -51,6 +51,8 @@ Then take its delta between `ts - step` and `ts` in `at()`, the way
 `features()` does. Selectors are metric names with label matchers, no
 `rate()` or `sum()`: the arithmetic lives in Python, as it would when
 reading `/proc`. Add it to `features()` and `ZONE_FEATURES`, then retrain.
+For pod CPU, `timestamp(selector)` also returns the observation time of the
+same raw counter sample at each evaluation point.
 
 **3. Train.** Serve each training snapshot on its own port and fit, from the
 repo root:
@@ -109,7 +111,7 @@ On bare metal, set the two hardware values in
 
 The flags from `CONTRACT.md`, plus `--listen` (online, default `:9270`),
 `--out` (offline, default `predictions.csv`) and `--coef` (coefficient file,
-default `coef.json`; `coef-default-profile.json` and `coef-perf.json` are the other two). Each can also be set as
+default `coef.json`; see the profile-specific fits below). Each can also be set as
 `POWERMODEL_<FLAG>`.
 
 ## Verification
@@ -167,6 +169,81 @@ workload. A new variant is a feature function of a few lines.
 gives. `lab_fetch.py` reads the tuning profile from the data (clean-room pins
 every core at one frequency), since Slurm forgets it once a booking ends, and
 writes what it found to the snapshot's `run.json`.
+
+## Pod attribution (2026-12-01)
+
+cAdvisor samples the CPU counters for a pod's cgroup and its containers at
+different times. A 10-second step can therefore see progress in one while
+the other repeats its last reading. Our first two-source estimator took the mean of the
+pod-cgroup delta and the sum of its named-container deltas when both are
+available. With only one source it uses that source. This uses two consecutive
+readings, works with both systemd and cgroupfs pod paths, and excludes unnamed
+child sandbox cgroups from the aggregate. Each pod receives its CPU share of
+the zone's active watts. The denominator is the greater of node busy time and
+summed pod CPU time, leaving room for host processes while bounding the total.
+
+We compared the rule with the previous container-only split (`968efef`),
+keeping the node coefficients (`coef-perf.json`) fixed. Development used
+the default-tuning perf training rounds for CPU, memory, I/O and SQLite.
+We then ran both offline CLIs on the eight corresponding `role=test` job
+windows in `lab-1117-sqlite`, `lab-1117-sut02-perf` and
+`lab-1129-matrix-sut01`. Both covered 893 of 894 ten-second steps.
+The scorer compares the union of predicted and reference pods at each step,
+giving 5,350 pairs per zone.
+
+| Per-pod result against Kepler | Previous | Updated |
+|---|---:|---:|
+| Package MAE | 0.731 W | 0.532 W |
+| DRAM MAE | 0.113 W | 0.087 W |
+| Package energy error | −26.7% | −16.8% |
+| DRAM energy error | −29.2% | −20.8% |
+| Steps exceeding active package watts (allowing CSV rounding) | 398 | 0 |
+
+MAE decreased in each of the four workload families in both zones. The
+signed energy error still varies by workload, e.g. SQLite package changed
+from −0.09% to +6.93%. These results measure agreement with Kepler's own
+attribution on repeat rounds. Independent physical measurements per pod
+were unavailable.
+
+### Source timestamps for pod CPU
+
+On the CPU, memory, I/O and SQLite development rounds, advancing workload
+container samples were a median 15.14 s apart (middle half 12.59–17.66 s).
+Using their raw deltas as ten-second CPU usage makes a late update appear
+as a burst, followed by a zero when the reading repeats. The active-power
+budget can clip the burst. The next interval still gets a zero.
+
+For each of the two readings already selected, `timestamp(selector)` gives
+its source time. An advancing counter contributes
+`delta_cpu_seconds × model_step_seconds / elapsed_source_seconds`. When only
+one cgroup source has updated, we use that source. A fresh zero remains a
+valid observation. Repeated readings in both sources give the pod zero
+assigned watts. Counter resets, reversed clocks and gaps exceeding four
+steps discard that source's estimate. Backends lacking source times use the
+previous nominal-step delta. The calculation uses neither an extra historical
+sample nor a fitted scale.
+
+We selected this rule on 1,787 CPU, memory, I/O and SQLite steps. The
+comparison below uses the three existing `role=test` image-app rounds on
+both nodes (`coef-perf.json`, 122 steps), then the course stress and TeaStore
+snapshots on both nodes (`coef.json`, 778 steps). These workloads had
+previously informed node modelling and were held out of this pod-rule
+choice. Both offline runs used the same coefficients, evaluation grid and
+Kepler pod reference. Each cell shows the nominal-step then source-timed result.
+
+| Evaluation | Package pod MAE | DRAM pod MAE | Package pod energy error | DRAM pod energy error |
+|---|---:|---:|---:|---:|
+| Image app (688 pod-step pairs per zone) | 0.1621 → 0.1430 W | 0.0317 → 0.0277 W | −11.77 → −3.88% | −22.72 → −15.88% |
+| Course (13,065 pairs per zone) | 0.1925 → 0.1457 W | 0.0318 → 0.0282 W | −20.34 → −13.09% | −20.15 → −13.43% |
+
+TeaStore on sut-02 was an exception for DRAM MAE (0.0237 → 0.0244 W).
+The active-power contract limits how closely a split can match Kepler.
+On the image-app steps where Kepler's sum exceeded the active budget,
+the excess alone accounted for 9.2% of total reference package pod energy
+and 16.7% of DRAM pod energy. Overestimates at other steps can offset this
+in the signed total. In a local kind smoke test, twelve interleaved scrapes
+per exporter all succeeded. The extra source-time query increased median
+request time from 7.3 to 9.5 ms on that setup.
 
 ## Default-profile model (2026-11-16)
 
@@ -253,6 +330,48 @@ eight runs on both machines. The clean-room coefficients come from one run on
 sut-02, and the 0.88 threshold is for this CPU (Xeon Silver 4114); other
 hardware needs both refitted.
 
+## Portable disk model (2026-12-01)
+
+Use `--coef python/coef-portable-disk.json` for the lab's default CPU
+tuning when per-core CPU and Linux block-device counters are available.
+Both the exporter and offline CLI support this profile. It fits package
+power using the CPU utilization curve, bytes read/written, busy time and
+weighted I/O time. DRAM uses the awake curve, spread of per-core utilization
+and the two disk-time counters. `disk_busy_sum` sums busy time over whole
+devices and can exceed one. The supported disk names cover whole NVMe,
+SCSI/SATA, virtio, Xen and MMC devices. Missing or reset disk intervals
+have no prediction. Inference uses no hardware performance counters.
+
+The coefficients are the November [input-search candidate](../docs/experiments/input-search/README.md),
+trained on 1,008 ten-second intervals from lab-1115 and lab-1116-io.
+Reproduce them from the saved training features, then compare the monitored
+workloads in the standard evaluator:
+
+```sh
+.venv/bin/python python/finalize_experiment.py --export-coef python/coef-portable-disk.json
+python3 tools/lab_eval.py --coef python/coef-default-profile.json python/coef-portable-disk.json \
+  --select 'tuning=default perf=yes role=test job=cpu-bound,memory-bound,io-bound,sqlite-app,image-app' --truth kepler
+```
+
+Mean absolute node-power error (W) against Kepler, pooled over identical
+ten-second intervals on the two default-tuning SUTs. Replace `perf=yes`
+with `perf=no` to reproduce the first row.
+
+| Recording conditions | Intervals | Baseline package / DRAM | Portable disk package / DRAM |
+| --- | ---: | ---: | ---: |
+| perf off, previously inspected development runs | 925 | 4.44 / 2.71 | 3.62 / 2.39 |
+| perf on, further runs outside the November feature search | 1,015 | 7.05 / 2.99 | 6.51 / 2.55 |
+
+The second cohort includes image processing and SQLite. Package error on
+image processing rises from about 5.2 to 6.6 W. Memory traffic still
+contributes to DRAM underestimation (pooled energy error −23.2% on the
+perf-on cohort). On the perf-off cohort the package energy error is −2.74%
+versus −2.72% for the baseline. The CPU profile and training machines matter
+for the coefficients even when all inputs exist in a VM. These comparisons
+use the registry's development and repeat rounds. The separate
+[Hotel Reservation blind evaluation](../snapshots/lab-1201-hotel/README.md#blind-evaluation)
+used the lab deployment's perf coefficients.
+
 ## Cache-miss + disk model (2026-12-01)
 
 `coef-perf.json` now also uses the disk (`train.py --disk`): `disk_busy` is
@@ -299,6 +418,16 @@ The former blind data was scored once with the 29 Nov model (1 Dec) and is no
 longer blind; the change was chosen on the test rounds and on leaving each
 workload out. DRAM on the image app is slightly worse (its writes stay in the
 page cache). In a VM, `disk_busy` reflects the virtual disk.
+
+Two additional package fits used only the old default-tuning recordings.
+Adding the per-core CPU utilization spread lowered RAPL MAE on 1,015
+repeat intervals from 1.87 to 1.76 W, but the pooled I/O, SQLite and image
+leave-one-workload-out MAE stayed at 1.73–1.74 W. Fitting the existing
+package features with Huber loss (epsilon 1.35, no regularization) reached
+1.83 W on the repeats. When memory-bound was omitted from training, its
+error rose from 5.14 to 14.39 W on sut-01 and from 5.35 to 16.09 W on
+sut-02. We retained the existing package coefficients. These checks used
+only CPU, memory, I/O, SQLite and image jobs.
 
 ## Cache-miss model (2026-11-29)
 
@@ -353,6 +482,19 @@ It needs `node_perf_cache_misses_total` (`tools/lab_repeat.sh --perf` turns
 the collector on); without it offline mode stops with a message and online
 mode answers 503. The collector itself raises idle power by about 2 W, so only
 use this file where it runs.
+
+## Utilization spread experiment (2026-11-17)
+
+The subsequent [local input search](../docs/experiments/input-search/README.md)
+combines CPU-curve features and disk activity for package power, and spread
+plus disk activity for DRAM. It includes a separate offline runner and
+candidate coefficients; the original defaults remain unchanged.
+
+The optional `cpu_spread` feature and its held-out evaluation are documented in
+[`docs/experiments/cpu-spread`](../docs/experiments/cpu-spread/README.md).
+It uses the current interval's per-logical-CPU utilization, with no additional
+history. Neither the default coefficients nor `ZONE_FEATURES` select it;
+the experiment has its own coefficient file and evaluation command.
 
 ## Current trained baseline (2026-11-03)
 
