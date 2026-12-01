@@ -1,0 +1,8 @@
+2026-12-01T11:47:12Z start rounds=1 jobs=prac-sus/workloads/mixed.yaml prac-sus/workloads/image-app.yaml node=cp-02 perf=1
+2026-12-01T11:47:12Z perf collector already on
+2026-12-01T11:47:42Z round=1 job=mixed apply
+2026-12-01T12:08:12Z round=1 job=mixed complete
+2026-12-01T12:09:12Z round=1 job=image-app apply
+2026-12-01T12:15:54Z round=1 job=image-app complete
+2026-12-01T12:16:57Z captured in-cluster Prometheus snapshot 20261201T121654Z-654d7988036a13b8
+2026-12-01T12:16:57Z done

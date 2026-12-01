@@ -29,3 +29,4 @@ lab-1129-matrix-sut02,sut-02,image-app,default,yes,locked,
 lab-1129-matrix-sut02,sut-02,mixed,default,yes,locked,
 lab-1130-mixed,sut-01,mixed,default,yes,locked,
 lab-1130-image-app,sut-01,image-app,default,yes,locked,
+lab-1201-kepler10,sut-02,*,default,yes,test,Kepler staleness 5s: truth.csv updates every 10 s like truth-rapl.csv

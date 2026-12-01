@@ -17,6 +17,11 @@
 # others, per CPU). It needs root with all capabilities: the SUTs have
 # perf_event_paranoid=3, and Kubernetes gives a non-root container no
 # effective capabilities.
+#
+# Kepler, if installed, gets monitor.staleness 5s first. The lab's addon ships
+# 12s, longer than the 10 s scrape, so Kepler served every second scrape from
+# its cache and truth.csv changed only every 20 s; with 5s it matches the RAPL
+# counters step for step (checked 1 Dec 2026 on sut-02).
 set -uo pipefail
 
 perf=0
@@ -27,6 +32,18 @@ out=~/lab-runs/$(date -u +%Y%m%d-%H%M); mkdir -p "$out"
 log() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $*" | tee -a "$out/runs.log"; }
 
 log "start rounds=$rounds jobs=$* node=$(hostname) perf=$perf"
+if cfg=$(kubectl -n monitoring get cm kepler -o jsonpath='{.data.config\.yaml}' 2>/dev/null) && [[ -n $cfg ]]; then
+  if grep -q 'staleness: 5s' <<<"$cfg"; then
+    log "kepler staleness already 5s"
+  else
+    kubectl -n monitoring get cm kepler -o json \
+      | python3 -c 'import json, re, sys; d = json.load(sys.stdin); d["data"]["config.yaml"] = re.sub(r"staleness: \S+", "staleness: 5s", d["data"]["config.yaml"]); json.dump(d, sys.stdout)' \
+      | kubectl replace -f - >/dev/null \
+      && kubectl -n monitoring rollout restart ds/kepler >/dev/null \
+      && kubectl -n monitoring rollout status ds/kepler --timeout=180s >/dev/null \
+      && log "kepler staleness set to 5s" || log "kepler staleness FAILED"
+  fi
+fi
 if (( perf )); then
   ds=kube-prometheus-stack-prometheus-node-exporter
   if kubectl -n monitoring get ds "$ds" -o jsonpath='{.spec.template.spec.containers[0].args}' | grep -q -- --collector.perf; then
