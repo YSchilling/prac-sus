@@ -295,6 +295,23 @@ Keep `coef.json` for the course snapshots: they look like a different CPU
 configuration (sut-02 idles at 33 W and never sleeps, like the lab's
 clean-room profile), and there the default-profile fit is worse.
 
+## Hardware selection (2026-12-13)
+
+FR3: the contract flags `--cpu-model` and `--machine-type` pick the
+coefficient file through `hardware.json`; before, they were only printed and
+a run without `--coef` used the 3 Nov `coef.json`. `--coef` (or
+`POWERMODEL_COEF`) still wins. The CPU model must match (case and spacing
+ignored); the same CPU on another board still matches. Anything else gets
+`fallback`, `coef-portable-disk.json`, which needs no hardware counters, with
+a warning in the log, e.g.
+
+    hardware: cpu_model='Intel(R) Xeon(R) Silver 4114 CPU @ 2.20GHz' machine_type='X11SPi-TF' -> coef-auto.json (matched CPU model and machine type)
+
+`train.py --register-hardware "<CPU>" <board>` adds or updates the entry for
+the file it writes. On `lab-1201-kepler10` the SUT's flags give coef-auto.json
+(1.84 / 0.71 W package / DRAM against Kepler); an unknown CPU gets the
+fallback (7.29 / 4.26 W), which is why new hardware needs its own fit.
+
 ## Sampling rates (2026-12-13)
 
 The requirement is 1–60 s; the model is trained at 10 s and its inputs are

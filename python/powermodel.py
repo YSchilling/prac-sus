@@ -43,6 +43,10 @@ CPU_MODES = {"user", "nice", "system", "irq", "softirq"}
 # (0.05 overshot the 2-6 % CPU of io-bound).
 AWAKE_SCALE = 0.1
 COEF_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "coef.json")
+# Which coefficient file fits which machine (FR3): --cpu-model and
+# --machine-type pick an entry; an explicit --coef wins; unknown hardware gets
+# the fallback, with a warning. train.py --register-hardware adds entries.
+HARDWARE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hardware.json")
 # Hardware-counter variant (train.py --perf): miss_gbps is last-level cache
 # misses x 64-byte lines per second, in GB/s, a stand-in for memory traffic,
 # which CPU time cannot see. It needs node-exporter's perf collector, which a
@@ -351,6 +355,33 @@ def features(now, prev, step):
             "ratio": ratio, "awake": awake(ratio), "cpu_spread": spread}
 
 
+def _norm(text):
+    return " ".join((text or "").lower().split())
+
+
+def select_coef(cpu_model, machine_type, table=HARDWARE_FILE):
+    """(coefficient file, reason) for this hardware from the hardware table.
+
+    The CPU model must match (case and spacing ignored); a matching machine
+    type is preferred, but the same CPU on another board still matches, since
+    the coefficients mostly describe the CPU. Anything else gets the fallback.
+    """
+    if not os.path.exists(table):
+        return COEF_FILE, f"no {os.path.basename(table)}, using {os.path.basename(COEF_FILE)}"
+    with open(table) as f:
+        hw = json.load(f)
+    here = os.path.dirname(os.path.abspath(table))
+    same_cpu = [m for m in hw["machines"] if cpu_model and _norm(m["cpu_model"]) == _norm(cpu_model)]
+    exact = [m for m in same_cpu if _norm(m.get("machine_type")) == _norm(machine_type)]
+    if exact:
+        return os.path.join(here, exact[0]["coef"]), "matched CPU model and machine type"
+    if same_cpu:
+        return (os.path.join(here, same_cpu[0]["coef"]),
+                f"matched CPU model; machine type {machine_type!r} differs from {same_cpu[0].get('machine_type')!r}")
+    return (os.path.join(here, hw["fallback"]["coef"]),
+            f"WARNING: unknown hardware, using the fallback ({hw['fallback'].get('note', '')})")
+
+
 def load_coef(path=COEF_FILE):
     with open(path) as f:
         return json.load(f)
@@ -525,14 +556,20 @@ def main():
     ap.add_argument("--range", default=env("range"), help="RFC3339..RFC3339, offline only")
     # This example's extras.
     ap.add_argument("--out", default=env("out", "predictions.csv"))
-    ap.add_argument("--coef", default=env("coef", COEF_FILE), help="coefficient file from train.py")
+    ap.add_argument("--coef", default=env("coef"),
+                    help="coefficient file from train.py; default: picked from hardware.json by --cpu-model/--machine-type")
     ap.add_argument("--listen", default=env("listen", ":9270"))
     a = ap.parse_args()
     if not a.node:
         ap.error("--node is required")
     if a.step <= 0:
         ap.error("--step must be positive")
-    print(f"hardware: cpu_model={a.cpu_model!r} machine_type={a.machine_type!r}", file=sys.stderr)
+    if a.coef:
+        why = "set with --coef / POWERMODEL_COEF"
+    else:
+        a.coef, why = select_coef(a.cpu_model, a.machine_type)
+    print(f"hardware: cpu_model={a.cpu_model!r} machine_type={a.machine_type!r} -> "
+          f"{os.path.basename(a.coef)} ({why})", file=sys.stderr)
     if a.mode == "offline":
         offline(a)
     else:

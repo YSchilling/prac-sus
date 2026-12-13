@@ -2,6 +2,7 @@
 import io
 import json
 import math
+import os
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -231,6 +232,39 @@ class CPUModelTests(unittest.TestCase):
         rows = pm.predict(own, x, {}, 0)
         self.assertAlmostEqual(rows["package"][0], 1 - math.exp(-2))
         self.assertAlmostEqual(rows["dram"][0], 1 - math.exp(-0.02 / pm.AWAKE_SCALE))  # not leaked from package
+
+    def test_hardware_flags_pick_the_coefficient_file(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            table = os.path.join(d, "hardware.json")
+            with open(table, "w") as f:
+                json.dump({"machines": [{"cpu_model": "Xeon X", "machine_type": "Board A", "coef": "lab.json"}],
+                           "fallback": {"coef": "portable.json"}}, f)
+            path, why = pm.select_coef("  xeon   x ", "board a", table)  # case and spacing ignored
+            self.assertEqual((os.path.basename(path), why), ("lab.json", "matched CPU model and machine type"))
+            path, why = pm.select_coef("Xeon X", "Board B", table)  # same CPU, other board
+            self.assertEqual(os.path.basename(path), "lab.json")
+            self.assertIn("differs", why)
+            path, why = pm.select_coef("Laptop Y", "", table)
+            self.assertEqual(os.path.basename(path), "portable.json")
+            self.assertIn("WARNING", why)
+            self.assertEqual(pm.select_coef("Xeon X", "", os.path.join(d, "missing.json"))[0], pm.COEF_FILE)
+
+    def test_the_repo_table_knows_the_lab_suts(self):
+        path, why = pm.select_coef("Intel(R) Xeon(R) Silver 4114 CPU @ 2.20GHz", "X11SPi-TF")
+        self.assertEqual(os.path.basename(path), "coef-auto.json")
+        self.assertTrue(os.path.exists(path))
+        with open(pm.HARDWARE_FILE) as f:
+            self.assertTrue(os.path.exists(os.path.join(os.path.dirname(pm.HARDWARE_FILE), json.load(f)["fallback"]["coef"])))
+
+    def test_without_coef_the_hardware_flags_decide(self):
+        seen = []
+        with patch.object(pm, "offline", side_effect=lambda a: seen.append(os.path.basename(a.coef))), \
+                patch.dict("os.environ", {}, clear=True), \
+                patch("sys.argv", ["powermodel.py", "--mode", "offline", "--node", "n",
+                                   "--cpu-model", "Intel(R) Xeon(R) Silver 4114 CPU @ 2.20GHz", "--machine-type", "X11SPi-TF"]):
+            pm.main()
+        self.assertEqual(seen, ["coef-auto.json"])
 
     def test_coef_file_comes_from_flag_or_env(self):
         seen = []

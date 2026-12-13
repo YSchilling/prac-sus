@@ -120,6 +120,24 @@ def from_registry(select, holdout, step, perf, truth_source="kepler", disk=False
     return data
 
 
+def register(out, cpu_model, machine_type, table=pm.HARDWARE_FILE):
+    """Add or update the hardware.json entry for this CPU and board."""
+    with open(table) as f:
+        hw = json.load(f)
+    coef = os.path.relpath(os.path.abspath(out), os.path.dirname(os.path.abspath(table)))
+    entry = {"cpu_model": cpu_model, "machine_type": machine_type, "coef": coef}
+    same = [m for m in hw["machines"] if pm._norm(m["cpu_model"]) == pm._norm(cpu_model)
+            and pm._norm(m.get("machine_type")) == pm._norm(machine_type)]
+    if same:
+        same[0].update(entry)
+    else:
+        hw["machines"].append(entry)
+    with open(table, "w") as f:
+        json.dump(hw, f, indent=2)
+        f.write("\n")
+    print(f"{table}: {cpu_model!r} / {machine_type!r} -> {coef}")
+
+
 def combine(a):
     """Write {"profiles": {name: zones}, "detect": {...}} for powermodel.Profile."""
     profiles = {}
@@ -137,6 +155,8 @@ def combine(a):
         json.dump({"profiles": profiles, "detect": detect}, f, indent=2)
         f.write("\n")
     print(f"wrote {a.out}: profiles {', '.join(profiles)}; clean-room below {a.threshold} cycles per reference cycle")
+    if a.register_hardware:
+        register(a.out, *a.register_hardware)
 
 
 def main():
@@ -147,6 +167,8 @@ def main():
     src.add_argument("--combine", nargs="+", metavar="PROFILE=COEF_FILE",
                      help="instead of fitting: join trained files into one that picks a tuning profile at run "
                           "time, e.g. default=python/coef-perf.json clean-room=python/coef-perf-cleanroom.json")
+    ap.add_argument("--register-hardware", nargs=2, metavar=("CPU_MODEL", "MACHINE_TYPE"),
+                    help="also point powermodel's hardware table (hardware.json) at --out for this hardware")
     ap.add_argument("--threshold", type=float, default=pm.PROFILE_DETECT["threshold"],
                     help="--combine: cycles per reference cycle below which the CPU counts as clean-room")
     ap.add_argument("--holdout", choices=["snapshot", "job"], default="snapshot",
@@ -208,6 +230,8 @@ def main():
         json.dump(coef, f, indent=2)
         f.write("\n")
     print(f"\nwrote {a.out} from {len(everything)} steps:\n{json.dumps(coef, indent=2)}")
+    if a.register_hardware:
+        register(a.out, *a.register_hardware)
 
 
 if __name__ == "__main__":

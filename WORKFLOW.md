@@ -69,8 +69,12 @@ python python/train.py --select "tuning=default perf=yes role=train" \
 python python/train.py --select "tuning=clean-room perf=yes role=train" \
     --perf --disk --truth rapl --awake-scale dram=0.009 --holdout job --out python/coef-perf-cleanroom.json
 python python/train.py --combine default=python/coef-perf.json \
-    clean-room=python/coef-perf-cleanroom.json --out python/coef-auto.json
+    clean-room=python/coef-perf-cleanroom.json --out python/coef-auto.json \
+    --register-hardware "Intel(R) Xeon(R) Silver 4114 CPU @ 2.20GHz" X11SPi-TF
 ```
+
+`--register-hardware` points `python/hardware.json` at the new file for this
+CPU and board (values from the snapshot's `hw.env`).
 
 `--holdout job` prints the error with each workload left out once, the number
 to watch for a workload the model has not seen.
@@ -101,17 +105,27 @@ score it like the course's scorer:
 ```sh
 tools/prom.sh $PWD/snapshots/<name>
 python python/powermodel.py --mode offline --prometheus http://127.0.0.1:19090 \
-    --node <node> --coef python/coef-auto.json --range "$(cat snapshots/<name>/span.txt)"
+    --node <node> --cpu-model "<CPU>" --machine-type <board> --range "$(cat snapshots/<name>/span.txt)"
 python tools/score.py predictions.csv --truth snapshots/<name>/truth.csv
 ```
+
+## Which coefficients run where
+
+`powermodel.py` picks its coefficient file from `python/hardware.json` by the
+contract flags `--cpu-model` and `--machine-type`
+(`POWERMODEL_CPU_MODEL` / `POWERMODEL_MACHINE_TYPE`), and logs which one and
+why. An explicit `--coef` wins. The same CPU on another board still matches.
+Unknown hardware gets the fallback, `coef-portable-disk.json` (no hardware
+counters needed), with a warning: it runs, but its coefficients are not
+fitted for that machine.
 
 ## New hardware
 
 The same five stages: record cpu, memory, io and sqlite on the new machine
 (both tuning profiles if it will run under both), fetch with `--role train`,
-train and combine, then evaluate on a second round. Coefficients and the
-profile threshold are specific to the CPU, so nothing from the Xeon Silver
-4114 carries over.
+train and combine with `--register-hardware "<CPU>" <board>`, then evaluate on
+a second round. Coefficients and the profile threshold are specific to the
+CPU, so nothing from the Xeon Silver 4114 carries over.
 
 ## Before pushing
 

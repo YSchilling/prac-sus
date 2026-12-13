@@ -1,0 +1,14 @@
+{
+  "machines": [
+    {
+      "cpu_model": "Intel(R) Xeon(R) Silver 4114 CPU @ 2.20GHz",
+      "machine_type": "X11SPi-TF",
+      "coef": "coef-auto.json",
+      "note": "ISE lab SUTs sut-01 and sut-02; default and clean-room tuning; needs node-exporter's perf collector"
+    }
+  ],
+  "fallback": {
+    "coef": "coef-portable-disk.json",
+    "note": "unknown hardware: needs no hardware counters, but is fitted on the Xeon Silver 4114 SUTs"
+  }
+}
