@@ -21,8 +21,20 @@ lab_repeat  lab_fetch    index.csv    train.py         lab_eval.py    overlay / 
 | `experiments/` | one-off studies (feature search, cpu-spread, smoothing variants); not on the main path |
 | `docs/` | lab runbook, experiment results |
 
-Every command below runs from the repository root with `.venv/bin/python`
-(numpy and scikit-learn are only needed for training).
+## Setup
+
+Once per clone (Python 3.11+; numpy and scikit-learn are only needed for training):
+
+```sh
+uv venv --python 3.13 .venv
+uv pip install --python .venv numpy scikit-learn
+```
+
+Then, in every new shell, from the repository root:
+
+```sh
+source .venv/bin/activate
+```
 
 ## 1. Record
 
@@ -52,11 +64,11 @@ by editing `index.csv` (runbook, step 4).
 One file per tuning profile, then one file that picks between them at run time:
 
 ```sh
-.venv/bin/python python/train.py --select "tuning=default perf=yes role=train" \
+python python/train.py --select "tuning=default perf=yes role=train" \
     --perf --disk --truth rapl --awake-scale dram=0.009 --holdout job --out python/coef-perf.json
-.venv/bin/python python/train.py --select "tuning=clean-room perf=yes role=train" \
+python python/train.py --select "tuning=clean-room perf=yes role=train" \
     --perf --disk --truth rapl --awake-scale dram=0.009 --holdout job --out python/coef-perf-cleanroom.json
-.venv/bin/python python/train.py --combine default=python/coef-perf.json \
+python python/train.py --combine default=python/coef-perf.json \
     clean-room=python/coef-perf-cleanroom.json --out python/coef-auto.json
 ```
 
@@ -66,7 +78,7 @@ to watch for a workload the model has not seen.
 ## 4. Evaluate
 
 ```sh
-.venv/bin/python tools/lab_eval.py --coef python/coef-auto.json --select "role=test perf=yes" --truth rapl
+python tools/lab_eval.py --coef python/coef-auto.json --select "role=test perf=yes" --truth rapl
 ```
 
 MAE, MAPE and energy error per job and pooled, scored like the course's
@@ -85,7 +97,7 @@ kubectl apply -k python/deploy/overlays/lab        # set newTag in the overlay f
 Offline, for a snapshot (writes the contract's `predictions.csv`):
 
 ```sh
-python3 python/powermodel.py --mode offline --prometheus http://127.0.0.1:19090 \
+python python/powermodel.py --mode offline --prometheus http://127.0.0.1:19090 \
     --node sut-02 --coef python/coef-auto.json --range "$(cat snapshots/<name>/span.txt)"
 ```
 
@@ -100,6 +112,6 @@ profile threshold are specific to the CPU, so nothing from the Xeon Silver
 ## Before pushing
 
 ```sh
-.venv/bin/python -m unittest discover -s python
-.venv/bin/python -m unittest discover -s experiments
+python -m unittest discover -s python
+python -m unittest discover -s experiments
 ```
