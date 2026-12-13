@@ -1,0 +1,25 @@
+{
+  "snapshot": "lab-1215-cpu",
+  "fetched_from": "lab:lab-runs/20261213-1919/",
+  "node": "sut-02",
+  "cp": "cp-02",
+  "tuning": "default",
+  "tuning_detected_from": "core frequency ranged 0.80-3.00 GHz",
+  "perf": "yes",
+  "range": "2026-12-13T19:20:24Z..2026-12-13T19:54:56Z",
+  "jobs": [
+    {
+      "job": "cpu-bound",
+      "round": 1,
+      "start": "2026-12-13T19:20:24Z",
+      "end": "2026-12-13T19:37:29Z"
+    },
+    {
+      "job": "io-bound",
+      "round": 1,
+      "start": "2026-12-13T19:38:29Z",
+      "end": "2026-12-13T19:53:53Z"
+    }
+  ],
+  "fetched_at": "2026-12-13T19:56:51Z"
+}
