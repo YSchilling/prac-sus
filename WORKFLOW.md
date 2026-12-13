@@ -15,14 +15,34 @@ lab_repeat  lab_fetch    index.csv    train.py         lab_eval.py    overlay / 
 | Command | Does |
 | --- | --- |
 | `make setup` | create `.venv` (once per clone) |
-| `make lab-run SUT=sut-02 NAME=lab-1215-cpu ROLE=train JOBS="workloads/cpu-bound.yaml"` | stages 1–2 in one go: book, run, wait, cancel, fetch (`tools/lab_run.sh`; add `TUNING=clean-room`, `ROUNDS=2`, `DEPLOY=v4` to also build and deploy the model) |
+| `make lab-run NAME=… ROLE=… JOBS="…"` | stages 1–2 in one go, see below |
 | `make models` | stage 3: retrain all coefficient files and the hardware entry |
 | `make eval` | stage 4: score `coef-auto.json` on all test data |
 | `make serve` / `make predict` / `make score` | stage 5 offline, for `SNAPSHOT=<name> NODE=<node>` |
 | `make test` | all unit tests |
 
-`make help` lists them. `lab-run` takes as long as its jobs, so start it in
-tmux or with nohup. The sections below show what each target runs.
+`make help` lists them. The sections below show what each target runs.
+
+### make lab-run
+
+Books a SUT, runs the jobs, waits, cancels the booking and fetches the
+snapshot into `snapshots/` (`tools/lab_run.sh`). Needs the VPN. It takes as
+long as the jobs (see the runbook's table), so start it in tmux or with nohup.
+
+```sh
+make lab-run NAME=lab-1215-cpu ROLE=train JOBS="workloads/cpu-bound.yaml workloads/io-bound.yaml"
+```
+
+| Variable | Meaning | Default |
+| --- | --- | --- |
+| `NAME` | name of the new snapshot | required |
+| `ROLE` | `train`, `test` or `locked` | required |
+| `JOBS` | job files from `workloads/`, in quotes | required |
+| `SUT` | `sut-01` or `sut-02` | `sut-02` |
+| `TUNING` | `default` or `clean-room` | `default` |
+| `HOURS` | length of the booking | `2` |
+| `ROUNDS` | rounds of all jobs | `1` |
+| `DEPLOY` | image tag: also build and deploy the model, e.g. `v5` | off |
 
 ## Where things are
 

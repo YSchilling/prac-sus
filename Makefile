@@ -40,7 +40,17 @@ eval:  ## score coef-auto.json on all test data against RAPL
 	$(PY) tools/lab_eval.py --coef python/coef-auto.json --select "role=test perf=yes" --truth rapl
 
 lab-run:  ## book, run JOBS, (DEPLOY=tag: build and deploy the model), fetch as NAME with ROLE
-	@test -n "$(NAME)" -a -n "$(ROLE)" -a -n "$(JOBS)" || { echo 'set NAME, ROLE and JOBS'; exit 2; }
+	@test -n "$(NAME)" -a -n "$(ROLE)" -a -n "$(JOBS)" || { \
+		echo 'make lab-run needs three variables:'; \
+		echo '  NAME  name of the new snapshot, e.g. lab-1215-cpu'; \
+		echo '  ROLE  train, test or locked'; \
+		echo '  JOBS  one or more job files, in quotes:'; \
+		ls workloads/*.yaml | sed 's/^/          /'; \
+		echo 'optional: SUT=sut-01|sut-02 (now $(SUT)), TUNING=default|clean-room (now $(TUNING)),'; \
+		echo '          HOURS=$(HOURS), ROUNDS=$(ROUNDS), DEPLOY=<image tag> to build and deploy the model'; \
+		echo 'example:'; \
+		echo '  make lab-run NAME=lab-1215-cpu ROLE=train JOBS="workloads/cpu-bound.yaml workloads/io-bound.yaml"'; \
+		exit 2; }
 	tools/lab_run.sh --sut $(SUT) --tuning $(TUNING) --hours $(HOURS) --rounds $(ROUNDS) \
 		--name $(NAME) --role $(ROLE) $(if $(DEPLOY),--deploy $(DEPLOY)) $(JOBS)
 
