@@ -94,11 +94,15 @@ docker build -t registry.lab:5010/prac-sus/powermodel:<tag> python && docker pus
 kubectl apply -k python/deploy/overlays/lab        # set newTag in the overlay first
 ```
 
-Offline, for a snapshot (writes the contract's `predictions.csv`):
+Offline, for a snapshot: serve it as a local Prometheus (terminal 1, keep it
+running), predict (terminal 2, writes the contract's `predictions.csv`), then
+score it like the course's scorer:
 
 ```sh
+tools/prom.sh $PWD/snapshots/<name>
 python python/powermodel.py --mode offline --prometheus http://127.0.0.1:19090 \
-    --node sut-02 --coef python/coef-auto.json --range "$(cat snapshots/<name>/span.txt)"
+    --node <node> --coef python/coef-auto.json --range "$(cat snapshots/<name>/span.txt)"
+python tools/score.py predictions.csv --truth snapshots/<name>/truth.csv
 ```
 
 ## New hardware
