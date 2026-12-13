@@ -5,10 +5,46 @@ The path from raw counters to predictions, one command per stage. Lab details
 [docs/lab-runbook.md](docs/lab-runbook.md); the model, its numbers and its
 history are in [python/README.md](python/README.md).
 
+```mermaid
+flowchart LR
+  subgraph lab["1. Record (in the lab)"]
+    jobs["workloads/*.yaml"] --> repeat["tools/lab_repeat.sh<br/>Kepler fix, perf collector,<br/>jobs, Prometheus snapshot"]
+    repeat --> run[("lab-runs/&lt;run&gt;<br/>on the gateway")]
+  end
+  subgraph data["2. Fetch and register"]
+    fetch["tools/lab_fetch.py<br/>+ make_truth.py, lab_windows.py"]
+    snap[("snapshots/&lt;name&gt;/<br/>tsdb, truth.csv, truth-rapl.csv")]
+    index[("snapshots/index.csv<br/>train / test / locked")]
+    labdata["python/labdata.py<br/>selects, serves via tools/prom.sh"]
+    fetch --> snap
+    fetch --> index
+    snap --> labdata
+    index --> labdata
+  end
+  subgraph model["3. Train"]
+    train["python/train.py"]
+    coefs[("coef-perf.json<br/>coef-perf-cleanroom.json")]
+    auto[("coef-auto.json<br/>+ hardware.json")]
+    train --> coefs --> auto
+  end
+  subgraph use["4. Evaluate · 5. Run"]
+    pm["python/powermodel.py<br/>features, profile, predict"]
+    evalr["tools/lab_eval.py<br/>+ score.py"]
+    off[("predictions.csv<br/>(offline)")]
+    on["/metrics DaemonSet<br/>(online, python/deploy)"]
+    pm --> off
+    pm --> on
+  end
+  run --> fetch
+  labdata --> train
+  labdata --> evalr
+  auto --> pm
+  pm --> evalr
 ```
-lab run ──> snapshot ──> registry ──> coefficients ──> evaluation ──> deployment
-lab_repeat  lab_fetch    index.csv    train.py         lab_eval.py    overlay / offline
-```
+
+`tools/lab_run.sh` (`make lab-run`) drives stages 1–2 from this machine;
+the `Makefile` names every step. `experiments/` sits beside this path and
+only reads from it.
 
 ## Short version: make
 
