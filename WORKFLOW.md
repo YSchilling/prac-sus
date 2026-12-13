@@ -10,6 +10,20 @@ lab run ──> snapshot ──> registry ──> coefficients ──> evaluatio
 lab_repeat  lab_fetch    index.csv    train.py         lab_eval.py    overlay / offline
 ```
 
+## Short version: make
+
+| Command | Does |
+| --- | --- |
+| `make setup` | create `.venv` (once per clone) |
+| `make lab-run SUT=sut-02 NAME=lab-1215-cpu ROLE=train JOBS="workloads/cpu-bound.yaml"` | stages 1–2 in one go: book, run, wait, cancel, fetch (`tools/lab_run.sh`; add `TUNING=clean-room`, `ROUNDS=2`, `DEPLOY=v4` to also build and deploy the model) |
+| `make models` | stage 3: retrain all coefficient files and the hardware entry |
+| `make eval` | stage 4: score `coef-auto.json` on all test data |
+| `make serve` / `make predict` / `make score` | stage 5 offline, for `SNAPSHOT=<name> NODE=<node>` |
+| `make test` | all unit tests |
+
+`make help` lists them. `lab-run` takes as long as its jobs, so start it in
+tmux or with nohup. The sections below show what each target runs.
+
 ## Where things are
 
 | Folder | What |
