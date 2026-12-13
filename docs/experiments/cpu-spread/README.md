@@ -60,7 +60,7 @@ Prefer serving disposable copies: Prometheus writes WAL and runtime files.
 From the repository root, with those servers running:
 
 ```sh
-.venv/bin/python python/evaluate_spread.py \
+.venv/bin/python experiments/evaluate_spread.py \
   --train snapshots/lab-1115,sut-01=http://127.0.0.1:19095 \
   --train snapshots/lab-1116-io,sut-01=http://127.0.0.1:19096 \
   --test snapshots/lab-1116,sut-01=http://127.0.0.1:19097 \

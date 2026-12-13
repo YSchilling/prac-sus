@@ -3,6 +3,9 @@
 
 sut-02 is deliberately excluded from this script's model selection.
 """
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "python"))  # powermodel, train, labdata
 import argparse
 import json
 from pathlib import Path

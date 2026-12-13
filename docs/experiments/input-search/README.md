@@ -67,7 +67,7 @@ The full search tables include rejected models and all training-fold scores:
 [ablations](ablation-results.json). The initial cross-node check of the rejected
 DRAM curve is in [cross-node.json](cross-node.json) and its original selection
 is in [selection.json](selection.json). The final choice is explicit in
-[final-results.json](final-results.json) and `python/finalize_experiment.py`.
+[final-results.json](final-results.json) and `experiments/finalize_experiment.py`.
 
 ## Results and limits
 
@@ -136,13 +136,13 @@ predeclared DRAM requirements, so the existing portable model stays in use.
 From the repository root (cached Prometheus binary required for extraction):
 
 ```sh
-.venv/bin/python python/extract_experiments.py \
+.venv/bin/python experiments/extract_experiments.py \
   --out docs/experiments/input-search/features.json
-.venv/bin/python python/search_inputs.py \
+.venv/bin/python experiments/search_inputs.py \
   --data docs/experiments/input-search/features.json \
   --extra docs/experiments/input-search/ablations.json \
   --out docs/experiments/input-search/ablation-results.json
-.venv/bin/python python/finalize_experiment.py
+.venv/bin/python experiments/finalize_experiment.py
 ```
 
 Extraction serves disposable copies sequentially on 127.0.0.1:19876 and removes
@@ -153,7 +153,7 @@ To run the final candidate directly on a served snapshot (plain Python, no
 training libraries needed):
 
 ```sh
-python3 python/predict_experiment.py \
+python3 experiments/predict_experiment.py \
   --prometheus http://127.0.0.1:19090 --node sut-02 \
   --range "$(cat snapshots/lab-1116-sut02/span.txt)" \
   --coef docs/experiments/input-search/coef-candidate.json \

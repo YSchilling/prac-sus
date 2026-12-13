@@ -153,7 +153,7 @@ tools/lab_fetch.py lab-1118-perf --role train
 python3 tools/lab_eval.py --coef python/coef-default-profile.json python/coef-perf.json
 ```
 
-To compare model variants before changing the model, `tools/experiment.py`
+To compare model variants before changing the model, `experiments/experiment.py`
 (run with `.venv/bin/python`) fits each variant in `VARIANTS` the same way and
 reports, in this order: the error on a workload new to the model (io-bound
 and the sqlite app left out of training, pooled; the number that decides),
@@ -380,7 +380,7 @@ Reproduce them from the saved training features, then compare the monitored
 workloads in the standard evaluator:
 
 ```sh
-.venv/bin/python python/finalize_experiment.py --export-coef python/coef-portable-disk.json
+.venv/bin/python experiments/finalize_experiment.py --export-coef python/coef-portable-disk.json
 python3 tools/lab_eval.py --coef python/coef-default-profile.json python/coef-portable-disk.json \
   --select 'tuning=default perf=yes role=test job=cpu-bound,memory-bound,io-bound,sqlite-app,image-app' --truth kepler
 ```
@@ -507,7 +507,7 @@ Training on RAPL labels improved package, and the awake scale 0.009 improved
 DRAM. Giving package the same 0.009 made it worse on the test rounds and on
 mixed (4.03 W), so package keeps 0.1. Averaging inputs over 2-3 steps had
 looked better against Kepler labels, but only because it imitated Kepler's
-20 s cadence; against the RAPL labels it is worse (`tools/experiment.py
+20 s cadence; against the RAPL labels it is worse (`experiments/experiment.py
 --truth rapl`).
 
 It needs `node_perf_cache_misses_total` (`tools/lab_repeat.sh --perf` turns

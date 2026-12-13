@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Compare model variants on the registry's lab data in one run.
 
-    .venv/bin/python tools/experiment.py                       # all variants
-    .venv/bin/python tools/experiment.py --variants baseline smooth3 --csv results.csv --steps steps.csv
+    .venv/bin/python experiments/experiment.py                       # all variants
+    .venv/bin/python experiments/experiment.py --variants baseline smooth3 --csv results.csv --steps steps.csv
 
 Each variant is a feature function over one job's steps in time order plus the
 inputs per zone; all of them are fitted with ordinary least squares, like
@@ -38,7 +38,7 @@ from sklearn.linear_model import LinearRegression
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "python"))
-sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "tools"))  # score
 import labdata  # noqa: E402
 import powermodel as pm  # noqa: E402
 import score  # noqa: E402

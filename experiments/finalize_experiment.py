@@ -5,6 +5,9 @@ Selection is explicit: package hinges+disk, ridge 10; DRAM spread+disk-time,
 OLS. These were chosen after exploratory inspection; tests are benchmarks,
 not an untouched final evaluation. No sut-02/mixed rows are fitted.
 """
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "python"))  # powermodel, train, labdata
 import argparse
 import csv
 import json

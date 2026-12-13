@@ -84,7 +84,7 @@ Edit `index.csv` by hand to give single rounds their own role, for example
 
 See [python/README.md](../python/README.md#from-a-lab-run-to-numbers):
 `python/train.py` fits on a registry selection, `tools/lab_eval.py` scores
-coefficient files on the test and locked data, and `tools/experiment.py`
+coefficient files on the test and locked data, and `experiments/experiment.py`
 compares model variants.
 
 ## When something goes wrong

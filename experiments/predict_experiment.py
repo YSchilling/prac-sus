@@ -3,6 +3,9 @@
 
 Writes the standard prediction CSV; never reads truth or workload labels.
 """
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "python"))  # powermodel, train, labdata
 import argparse
 import csv
 import json

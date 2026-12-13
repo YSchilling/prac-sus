@@ -1,4 +1,7 @@
 """Input safety checks for local model experiments (no training dependencies)."""
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "python"))  # powermodel, train, labdata
 import json
 import unittest
 from unittest.mock import patch

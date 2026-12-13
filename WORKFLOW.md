@@ -1,0 +1,105 @@
+# Workflow: from a lab run to a deployed power model
+
+The path from raw counters to predictions, one command per stage. Lab details
+(booking, workloads, what can go wrong) are in
+[docs/lab-runbook.md](docs/lab-runbook.md); the model, its numbers and its
+history are in [python/README.md](python/README.md).
+
+```
+lab run ──> snapshot ──> registry ──> coefficients ──> evaluation ──> deployment
+lab_repeat  lab_fetch    index.csv    train.py         lab_eval.py    overlay / offline
+```
+
+## Where things are
+
+| Folder | What |
+| --- | --- |
+| `python/` | the model: `powermodel.py` (runtime, online and offline), `train.py`, `labdata.py` (registry), coefficient files, Dockerfile, `deploy/` |
+| `tools/` | lab and scoring: `lab_repeat.sh`, `lab_fetch.py` (with `make_truth.py`, `lab_windows.py`), `lab_eval.py`, `score.py`, `prom.sh` |
+| `snapshots/` | recorded runs and `index.csv`, the registry of what is train, test or locked |
+| `workloads/` | the Kubernetes Jobs we record |
+| `experiments/` | one-off studies (feature search, cpu-spread, smoothing variants); not on the main path |
+| `docs/` | lab runbook, experiment results |
+
+Every command below runs from the repository root with `.venv/bin/python`
+(numpy and scikit-learn are only needed for training).
+
+## 1. Record
+
+Book a SUT, copy `workloads/` and `tools/` to the lab, and start the run on
+the cp node ([runbook](docs/lab-runbook.md), steps 2–3):
+
+```sh
+nohup setsid bash prac-sus/tools/lab_repeat.sh --perf 1 prac-sus/workloads/cpu-bound.yaml ... >/dev/null 2>&1 </dev/null &
+```
+
+`--perf` turns on the cache-miss and cycle counters; `lab_repeat.sh` also sets
+Kepler's staleness to 5 s so `truth.csv` matches RAPL.
+
+## 2. Fetch and register
+
+```sh
+tools/lab_fetch.py lab-1213-cpu --run lab-runs/<UTC start>/ --role train
+```
+
+Builds `snapshots/lab-1213-cpu/` (Prometheus data, `truth.csv`,
+`truth-rapl.csv`, phase windows) and adds rows to `snapshots/index.csv`. The
+tuning profile is detected from the data. Give single rounds their own role
+by editing `index.csv` (runbook, step 4).
+
+## 3. Train
+
+One file per tuning profile, then one file that picks between them at run time:
+
+```sh
+.venv/bin/python python/train.py --select "tuning=default perf=yes role=train" \
+    --perf --disk --truth rapl --awake-scale dram=0.009 --holdout job --out python/coef-perf.json
+.venv/bin/python python/train.py --select "tuning=clean-room perf=yes role=train" \
+    --perf --disk --truth rapl --awake-scale dram=0.009 --holdout job --out python/coef-perf-cleanroom.json
+.venv/bin/python python/train.py --combine default=python/coef-perf.json \
+    clean-room=python/coef-perf-cleanroom.json --out python/coef-auto.json
+```
+
+`--holdout job` prints the error with each workload left out once, the number
+to watch for a workload the model has not seen.
+
+## 4. Evaluate
+
+```sh
+.venv/bin/python tools/lab_eval.py --coef python/coef-auto.json --select "role=test perf=yes" --truth rapl
+```
+
+MAE, MAPE and energy error per job and pooled, scored like the course's
+scorer. Add `--locked` only at milestones: locked data is the final check.
+
+## 5. Deploy or hand in
+
+Online, as a DaemonSet in the lab (build on a cp node during a booking):
+
+```sh
+lab-docker start
+docker build -t registry.lab:5010/prac-sus/powermodel:<tag> python && docker push registry.lab:5010/prac-sus/powermodel:<tag>
+kubectl apply -k python/deploy/overlays/lab        # set newTag in the overlay first
+```
+
+Offline, for a snapshot (writes the contract's `predictions.csv`):
+
+```sh
+python3 python/powermodel.py --mode offline --prometheus http://127.0.0.1:19090 \
+    --node sut-02 --coef python/coef-auto.json --range "$(cat snapshots/<name>/span.txt)"
+```
+
+## New hardware
+
+The same five stages: record cpu, memory, io and sqlite on the new machine
+(both tuning profiles if it will run under both), fetch with `--role train`,
+train and combine, then evaluate on a second round. Coefficients and the
+profile threshold are specific to the CPU, so nothing from the Xeon Silver
+4114 carries over.
+
+## Before pushing
+
+```sh
+.venv/bin/python -m unittest discover -s python
+.venv/bin/python -m unittest discover -s experiments
+```

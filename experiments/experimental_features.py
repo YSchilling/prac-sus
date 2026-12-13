@@ -3,6 +3,9 @@
 No power metrics, job names, timestamps or historical windows are model inputs.
 Frequency is a separate hardware-dependent diagnostic, not a portable input.
 """
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "python"))  # powermodel, train, labdata
 import json
 import math
 

@@ -5,6 +5,9 @@ Uses the cached Prometheus binary. Serves one copy at a time on loopback,
 then removes servers and scratch data. Writes compact feature/label JSON.
 Ground truth and job labels are evaluation-only fields, separate from inputs.
 """
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "python"))  # powermodel, train, labdata
 import argparse
 import csv
 import json

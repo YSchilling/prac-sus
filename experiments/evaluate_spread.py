@@ -6,6 +6,9 @@ DIR,NODE=URL arguments. Only --train data is fitted. Writes a JSON report
 and experimental coefficients under --out-dir; never changes the defaults.
 Requires the training .venv (numpy, scikit-learn).
 """
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "python"))  # powermodel, train, labdata
 import argparse
 import json
 import re
@@ -101,7 +104,7 @@ def main():
     training = [load(s) for s in args.train]
     rows = [r for d in training for r in d["rows"]]
     models = {"baseline_refit": fit(rows, False), "spread": fit(rows, True),
-              "baseline_saved": pm.load_coef(Path(__file__).with_name("coef-default-profile.json"))}
+              "baseline_saved": pm.load_coef(Path(__file__).resolve().parent.parent / "python" / "coef-default-profile.json")}
     report = {"definition": "Population standard deviation of per-logical-CPU execution fractions; each capped at 1",
               "step_seconds": 10, "awake_scale": pm.AWAKE_SCALE,
               "train": [{"snapshot": str(d["path"]), "node": d["node"],
