@@ -295,6 +295,27 @@ Keep `coef.json` for the course snapshots: they look like a different CPU
 configuration (sut-02 idles at 33 W and never sleeps, like the lab's
 clean-room profile), and there the default-profile fit is worse.
 
+## Sampling rates (2026-12-13)
+
+The requirement is 1–60 s; the model is trained at 10 s and its inputs are
+rates, so `--step` changes only the window they are averaged over.
+`coef-perf.json` on the default test rounds, against RAPL energy averaged over
+the same window (counter deltas / step, not the 10 s truth grid):
+
+| step | package | DRAM | package energy | DRAM energy |
+| --- | --- | --- | --- | --- |
+| 10 s | 1.83 W | 0.80 W | −0.9 % | −2.4 % |
+| 20 s | 1.89 W | 0.83 W | −0.4 % | −0.7 % |
+| 30 s | 1.91 W | 0.85 W | −0.2 % | +0.3 % |
+| 60 s | 2.13 W | 0.91 W | +0.9 % | +3.3 % |
+
+No retraining is needed. The slight rise at 60 s comes from the curved awake
+term: a long window often mixes idle and load, and awake(mean CPU) differs
+from the mean of awake(CPU). Steps under 10 s cannot be checked in the lab,
+whose Prometheus scrapes every 10 s. Scoring the 60 s predictions against the
+10 s truth grid instead gives 4.60 W, which measures the mismatched windows,
+not the model.
+
 ## Tuning profiles: coef-auto.json (2026-12-01)
 
 The lab's two CPU tunings behave like different machines. Default lets cores
