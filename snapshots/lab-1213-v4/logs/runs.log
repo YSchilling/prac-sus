@@ -1,0 +1,7 @@
+2026-12-13T18:32:46Z start rounds=1 jobs=prac-sus/workloads/image-app.yaml node=cp-02 perf=1
+2026-12-13T18:32:47Z kepler staleness set to 5s
+2026-12-13T18:32:49Z perf collector on (cpus 0-19)
+2026-12-13T18:33:19Z round=1 job=image-app apply
+2026-12-13T18:40:00Z round=1 job=image-app complete
+2026-12-13T18:41:03Z captured in-cluster Prometheus snapshot 20261213T184101Z-55f89140560f464d
+2026-12-13T18:41:03Z done

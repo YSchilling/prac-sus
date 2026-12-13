@@ -1,0 +1,18 @@
+{
+	"ulid": "01M9RBAN1EM852MHZ27ZSJ777C",
+	"minTime": 1797186622099,
+	"maxTime": 1797187261430,
+	"stats": {
+		"numSamples": 3014810,
+		"numFloatSamples": 3014810,
+		"numSeries": 54073,
+		"numChunks": 55767
+	},
+	"compaction": {
+		"level": 1,
+		"sources": [
+			"01M9RBAN1EM852MHZ27ZSJ777C"
+		]
+	},
+	"version": 1
+}
