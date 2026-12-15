@@ -1,0 +1,49 @@
+{
+  "snapshot": "zeus-1215",
+  "fetched_from": "zeus:lab-runs/20261215-1348/",
+  "node": "sut-zeus",
+  "cp": "praxas-sut",
+  "tuning": "default",
+  "tuning_detected_from": "core frequency ranged 0.80-4.31 GHz",
+  "perf": "yes",
+  "range": "2026-12-15T13:49:21Z..2026-12-15T15:36:14Z",
+  "jobs": [
+    {
+      "job": "cpu-bound",
+      "round": 1,
+      "start": "2026-12-15T13:49:21Z",
+      "end": "2026-12-15T14:06:22Z"
+    },
+    {
+      "job": "memory-bound",
+      "round": 1,
+      "start": "2026-12-15T14:07:23Z",
+      "end": "2026-12-15T14:26:09Z"
+    },
+    {
+      "job": "io-bound",
+      "round": 1,
+      "start": "2026-12-15T14:27:09Z",
+      "end": "2026-12-15T14:42:37Z"
+    },
+    {
+      "job": "sqlite-app",
+      "round": 1,
+      "start": "2026-12-15T14:43:37Z",
+      "end": "2026-12-15T15:06:05Z"
+    },
+    {
+      "job": "image-app",
+      "round": 1,
+      "start": "2026-12-15T15:07:05Z",
+      "end": "2026-12-15T15:13:42Z"
+    },
+    {
+      "job": "mixed",
+      "round": 1,
+      "start": "2026-12-15T15:14:43Z",
+      "end": "2026-12-15T15:35:14Z"
+    }
+  ],
+  "fetched_at": "2026-12-15T16:52:55Z"
+}

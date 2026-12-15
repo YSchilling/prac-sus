@@ -1,0 +1,22 @@
+# On top of power-kind's values/kube-prometheus-stack.yaml. zeus is one node,
+# so what runs on the lab's cp node (role=system) runs on the SUT here.
+kube-state-metrics: {nodeSelector: {role: sut}}
+prometheusOperator:
+  nodeSelector: {role: sut}
+  admissionWebhooks: {patch: {nodeSelector: {role: sut}}}
+prometheus:
+  prometheusSpec:
+    nodeSelector: {role: sut}
+    evaluationInterval: 10s  # 1s in power-kind costs power on the machine we measure
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: local-path
+          accessModes: [ReadWriteOnce]
+          resources: {requests: {storage: 10Gi}}
+defaultRules: {create: false}
+# k3s runs these inside its own process; there is nothing separate to scrape.
+kubeControllerManager: {enabled: false}
+kubeScheduler: {enabled: false}
+kubeProxy: {enabled: false}
+kubeEtcd: {enabled: false}
