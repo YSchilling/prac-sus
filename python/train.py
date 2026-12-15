@@ -58,6 +58,7 @@ def rows(snapshot, prom, node, step, perf=False, windows=None, truth_source="kep
     disks = pm.fetch_disk(a, start, end) if disk else {}
     name, metric = labdata.TRUTH[truth_source]
     y = truth(os.path.join(snapshot, name), node, metric)
+    zones = [z for z in ZONES if any(zone == z for _, zone in y)]  # a CPU without a DRAM domain: package only
     out = []
     for ts in range(start + step, end + 1, step):
         if windows is not None and not any(lo <= ts <= hi for lo, hi in windows):
@@ -70,8 +71,8 @@ def rows(snapshot, prom, node, step, perf=False, windows=None, truth_source="kep
         if x is not None and disk:
             d = pm.disk_features(disks.get(ts, {}), disks.get(ts - step, {}), step, x["ratio"])
             x = None if d is None else {**x, **d}
-        labels = {z: y[(ts, z)] for z in ZONES if (ts, z) in y}
-        if x is not None and len(labels) == len(ZONES):
+        labels = {z: y[(ts, z)] for z in zones if (ts, z) in y}
+        if x is not None and len(labels) == len(zones):
             out.append((x, labels))
     return out
 
@@ -204,10 +205,12 @@ def main():
                 data[(name, node)] = rows(snapshot, prom, node, a.step, a.perf, truth_source=a.truth, disk=a.disk)
                 print(f"{name}/{node}: {len(data[(name, node)])} steps", file=sys.stderr)
 
+    everything = [r for rs in data.values() for r in rs]
+    zones = [z for z in ZONES if all(z in labels for _, labels in everything)]
     groups = sorted({g for g, _ in data})
     if len(groups) > 1:
         print(f"\nheld-out MAE in watts (trained on the other {'workloads' if a.holdout == 'job' and a.select else 'snapshots'}):")
-        for zone in ZONES:
+        for zone in zones:
             for held in groups:
                 train = [r for (g, _), rs in data.items() if g != held for r in rs]
                 names, X, Y = matrix(train, zone, zf, scales)
@@ -217,9 +220,8 @@ def main():
                         _, Xt, Yt = matrix(rs, zone, zf, scales)
                         print(f"  {zone:<8} {g}/{node:<8} {np.mean(np.abs(np.maximum(m.predict(Xt), 0.0) - Yt)):7.3f}")
 
-    everything = [r for rs in data.values() for r in rs]
     coef = {}
-    for zone in ZONES:
+    for zone in zones:
         names, X, Y = matrix(everything, zone, zf, scales)
         m = LinearRegression().fit(X, Y)
         coef[zone] = {"intercept": round(float(m.intercept_), 6),

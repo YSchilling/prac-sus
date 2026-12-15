@@ -22,6 +22,7 @@ import argparse
 import csv
 import json
 import os
+import sys
 import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
@@ -88,6 +89,12 @@ def write_rapl(a, start, end):
     for node in a.node:
         for zone in ("package", "dram"):
             got = series(a.prometheus, f'node_rapl_{zone}_joules_total{{node="{node}"}}', start - a.step, end, a.step)
+            # intel-rapl-mmio repeats the package domain on newer Intel CPUs (laptops); count it once.
+            got = [(labels, values) for labels, values in got if "intel-rapl-mmio" not in labels.get("path", "")]
+            if not got and zone == "dram":
+                print(f"no node_rapl_dram_joules_total for node={node}: this CPU has no DRAM domain, package only",
+                      file=sys.stderr)
+                continue
             if not got:
                 raise SystemExit(f"no node_rapl_{zone}_joules_total for node={node} in {a.range}")
             by_ts = {}
