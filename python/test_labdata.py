@@ -48,7 +48,8 @@ class LabdataTests(unittest.TestCase):
         rows = labdata.load_registry()
         self.assertTrue(rows)
         for r in rows:
-            self.assertTrue(os.path.isfile(os.path.join(labdata.SNAPSHOTS, r["snapshot"], "truth.csv")), r["snapshot"])
+            truth = [os.path.join(labdata.SNAPSHOTS, r["snapshot"], f) for f in ("truth.csv", "truth-rapl.csv")]
+            self.assertTrue(any(map(os.path.isfile, truth)), r["snapshot"])  # no Kepler outside the lab
             self.assertIn(r["perf"], {"yes", "no"})
 
 

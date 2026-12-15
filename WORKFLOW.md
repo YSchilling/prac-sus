@@ -197,6 +197,14 @@ train and combine with `--register-hardware "<CPU>" <board>`, then evaluate on
 a second round. Coefficients and the profile threshold are specific to the
 CPU, so nothing from the Xeon Silver 4114 carries over.
 
+Outside the lab, in a kind cluster (done on a laptop, 15 Dec 2026): run
+`tools/lab_repeat.sh --perf` locally, shrink the snapshot with
+`tools/trim_run.sh <run> <run>-trim` if the cluster's Prometheus holds more
+than the run, then `tools/lab_fetch.py <name> --local --run <run>-trim
+--node <node> --cpu-model "<CPU>" --machine-type <board> --role train`.
+Without Kepler the truth is `truth-rapl.csv` only; a CPU without a RAPL DRAM
+domain trains package only.
+
 ## Before pushing
 
 ```sh

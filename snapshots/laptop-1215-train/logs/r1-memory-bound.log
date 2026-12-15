@@ -1,0 +1,219 @@
+2026-12-15T12:53:23Z idle start
+2026-12-15T12:54:53Z level=0 stream=0 cpu=8 start
+stress-ng: info:  [540] setting to a 2 mins run per stressor
+stress-ng: info:  [540] dispatching hogs: 8 cpu
+stress-ng: info:  [540] note: /proc/sys/kernel/sched_autogroup_enabled is 1 and this can impact scheduling throughput for processes not attached to a tty. Setting this to 0 may improve performance metrics
+stress-ng: info:  [540] note: 16 cpus have scaling governors set to powersave and this may impact performance; setting /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor to 'performance' may improve performance
+stress-ng: metrc: [540] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [540]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [540] cpu             1254725    120.00    959.85      0.02     10455.89        1307.17
+stress-ng: info:  [540] skipped: 0
+stress-ng: info:  [540] passed: 8: cpu (8)
+stress-ng: info:  [540] failed: 0
+stress-ng: info:  [540] metrics untrustworthy: 0
+stress-ng: info:  [540] successful run completed in 2 mins
+2026-12-15T12:56:53Z level=25 stream=2 cpu=6 start
+stress-ng: info:  [550] setting to a 2 mins run per stressor
+stress-ng: info:  [550] dispatching hogs: 2 stream, 6 cpu
+stress-ng: info:  [550] note: /proc/sys/kernel/sched_autogroup_enabled is 1 and this can impact scheduling throughput for processes not attached to a tty. Setting this to 0 may improve performance metrics
+stress-ng: info:  [550] note: 16 cpus have scaling governors set to powersave and this may impact performance; setting /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor to 'performance' may improve performance
+stress-ng: info:  [551] stream: stressor loosely based on a variant of the STREAM benchmark code
+stress-ng: info:  [551] stream: do NOT submit any of these results to the STREAM benchmark results
+stress-ng: info:  [551] stream: Using cache size of 18432K
+stress-ng: info:  [551] stream: memory rate: 8346.67 MB read/sec, 5564.44 MB write/sec, 729.34 double precision Mflop/sec (instance 0)
+stress-ng: info:  [552] stream: memory rate: 10372.29 MB read/sec, 6914.86 MB write/sec, 906.34 double precision Mflop/sec (instance 1)
+stress-ng: metrc: [550] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [550]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [550] stream            10306    120.02    239.88      0.10        85.87          42.95
+stress-ng: metrc: [550] cpu              819074    120.00    719.85      0.03      6825.59        1137.79
+stress-ng: info:  [550] skipped: 0
+stress-ng: info:  [550] passed: 8: stream (2) cpu (6)
+stress-ng: info:  [550] failed: 0
+stress-ng: info:  [550] metrics untrustworthy: 0
+stress-ng: info:  [550] successful run completed in 2 mins
+2026-12-15T12:58:53Z level=50 stream=4 cpu=4 start
+stress-ng: info:  [560] setting to a 2 mins run per stressor
+stress-ng: info:  [560] dispatching hogs: 4 stream, 4 cpu
+stress-ng: info:  [560] note: /proc/sys/kernel/sched_autogroup_enabled is 1 and this can impact scheduling throughput for processes not attached to a tty. Setting this to 0 may improve performance metrics
+stress-ng: info:  [560] note: 16 cpus have scaling governors set to powersave and this may impact performance; setting /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor to 'performance' may improve performance
+stress-ng: info:  [561] stream: stressor loosely based on a variant of the STREAM benchmark code
+stress-ng: info:  [561] stream: do NOT submit any of these results to the STREAM benchmark results
+stress-ng: info:  [561] stream: Using cache size of 18432K
+stress-ng: info:  [562] stream: memory rate: 4595.10 MB read/sec, 3063.40 MB write/sec, 401.53 double precision Mflop/sec (instance 1)
+stress-ng: info:  [563] stream: memory rate: 7065.00 MB read/sec, 4710.00 MB write/sec, 617.35 double precision Mflop/sec (instance 2)
+stress-ng: info:  [561] stream: memory rate: 7185.80 MB read/sec, 4790.53 MB write/sec, 627.90 double precision Mflop/sec (instance 0)
+stress-ng: info:  [564] stream: memory rate: 4595.66 MB read/sec, 3063.77 MB write/sec, 401.57 double precision Mflop/sec (instance 3)
+stress-ng: metrc: [560] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [560]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [560] stream            25853    120.01    479.84      0.18       215.42          53.86
+stress-ng: metrc: [560] cpu              593145    120.00    479.92      0.01      4942.86        1235.89
+stress-ng: info:  [560] skipped: 0
+stress-ng: info:  [560] passed: 8: stream (4) cpu (4)
+stress-ng: info:  [560] failed: 0
+stress-ng: info:  [560] metrics untrustworthy: 0
+stress-ng: info:  [560] successful run completed in 2 mins
+2026-12-15T13:00:53Z level=75 stream=6 cpu=2 start
+stress-ng: info:  [570] setting to a 2 mins run per stressor
+stress-ng: info:  [570] dispatching hogs: 6 stream, 2 cpu
+stress-ng: info:  [570] note: /proc/sys/kernel/sched_autogroup_enabled is 1 and this can impact scheduling throughput for processes not attached to a tty. Setting this to 0 may improve performance metrics
+stress-ng: info:  [570] note: 16 cpus have scaling governors set to powersave and this may impact performance; setting /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor to 'performance' may improve performance
+stress-ng: info:  [571] stream: stressor loosely based on a variant of the STREAM benchmark code
+stress-ng: info:  [571] stream: do NOT submit any of these results to the STREAM benchmark results
+stress-ng: info:  [571] stream: Using cache size of 18432K
+stress-ng: info:  [571] stream: memory rate: 4382.77 MB read/sec, 2921.85 MB write/sec, 382.97 double precision Mflop/sec (instance 0)
+stress-ng: info:  [576] stream: memory rate: 4742.39 MB read/sec, 3161.59 MB write/sec, 414.40 double precision Mflop/sec (instance 5)
+stress-ng: info:  [573] stream: memory rate: 5356.24 MB read/sec, 3570.83 MB write/sec, 468.04 double precision Mflop/sec (instance 2)
+stress-ng: info:  [572] stream: memory rate: 4927.47 MB read/sec, 3284.98 MB write/sec, 430.57 double precision Mflop/sec (instance 1)
+stress-ng: info:  [575] stream: memory rate: 3246.55 MB read/sec, 2164.37 MB write/sec, 283.69 double precision Mflop/sec (instance 4)
+stress-ng: info:  [574] stream: memory rate: 4911.14 MB read/sec, 3274.09 MB write/sec, 429.14 double precision Mflop/sec (instance 3)
+stress-ng: metrc: [570] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [570]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [570] stream            45740    120.01    719.73      0.20       381.13          63.53
+stress-ng: metrc: [570] cpu              289086    120.00    239.94      0.01      2409.05        1204.76
+stress-ng: info:  [570] skipped: 0
+stress-ng: info:  [570] passed: 8: stream (6) cpu (2)
+stress-ng: info:  [570] failed: 0
+stress-ng: info:  [570] metrics untrustworthy: 0
+stress-ng: info:  [570] successful run completed in 2 mins
+2026-12-15T13:02:53Z level=100 stream=8 cpu=0 start
+stress-ng: info:  [580] setting to a 2 mins run per stressor
+stress-ng: info:  [580] dispatching hogs: 8 stream
+stress-ng: info:  [580] note: /proc/sys/kernel/sched_autogroup_enabled is 1 and this can impact scheduling throughput for processes not attached to a tty. Setting this to 0 may improve performance metrics
+stress-ng: info:  [580] note: 16 cpus have scaling governors set to powersave and this may impact performance; setting /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor to 'performance' may improve performance
+stress-ng: info:  [581] stream: stressor loosely based on a variant of the STREAM benchmark code
+stress-ng: info:  [581] stream: do NOT submit any of these results to the STREAM benchmark results
+stress-ng: info:  [581] stream: Using cache size of 18432K
+stress-ng: info:  [581] stream: memory rate: 4044.55 MB read/sec, 2696.37 MB write/sec, 353.42 double precision Mflop/sec (instance 0)
+stress-ng: info:  [583] stream: memory rate: 4521.69 MB read/sec, 3014.46 MB write/sec, 395.11 double precision Mflop/sec (instance 2)
+stress-ng: info:  [582] stream: memory rate: 4054.75 MB read/sec, 2703.16 MB write/sec, 354.31 double precision Mflop/sec (instance 1)
+stress-ng: info:  [587] stream: memory rate: 4575.68 MB read/sec, 3050.45 MB write/sec, 399.83 double precision Mflop/sec (instance 6)
+stress-ng: info:  [586] stream: memory rate: 4161.63 MB read/sec, 2774.42 MB write/sec, 363.65 double precision Mflop/sec (instance 5)
+stress-ng: info:  [588] stream: memory rate: 3596.80 MB read/sec, 2397.86 MB write/sec, 314.29 double precision Mflop/sec (instance 7)
+stress-ng: info:  [584] stream: memory rate: 2646.91 MB read/sec, 1764.60 MB write/sec, 231.29 double precision Mflop/sec (instance 3)
+stress-ng: info:  [585] stream: memory rate: 2644.80 MB read/sec, 1763.20 MB write/sec, 231.11 double precision Mflop/sec (instance 4)
+stress-ng: metrc: [580] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [580]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [580] stream            66954    120.01    959.68      0.21       557.91          69.75
+stress-ng: info:  [580] skipped: 0
+stress-ng: info:  [580] passed: 8: stream (8)
+stress-ng: info:  [580] failed: 0
+stress-ng: info:  [580] metrics untrustworthy: 0
+stress-ng: info:  [580] successful run completed in 2 mins
+2026-12-15T13:04:53Z footprint start
+stress-ng: info:  [590] setting to a 2 mins run per stressor
+stress-ng: info:  [590] dispatching hogs: 1 vm
+stress-ng: info:  [591] vm: using 4G per stressor instance (total 4G of 3.33G available memory)
+stress-ng: info:  [590] skipped: 0
+stress-ng: info:  [590] passed: 1: vm (1)
+stress-ng: info:  [590] failed: 0
+stress-ng: info:  [590] metrics untrustworthy: 0
+stress-ng: info:  [590] successful run completed in 2 mins
+2026-12-15T13:06:54Z ramp=125MB/s/worker start
+stress-ng: info:  [594] setting to a 30 secs run per stressor
+stress-ng: info:  [594] dispatching hogs: 8 memrate
+stress-ng: info:  [594] note: /proc/sys/kernel/sched_autogroup_enabled is 1 and this can impact scheduling throughput for processes not attached to a tty. Setting this to 0 may improve performance metrics
+stress-ng: info:  [594] note: 16 cpus have scaling governors set to powersave and this may impact performance; setting /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor to 'performance' may improve performance
+stress-ng: info:  [595] memrate: using 512M per stressor instance (total 512M of 4.22G available memory)
+stress-ng: info:  [595] memrate: cache flushing disabled, cache flushing can be enabled with --memrate-flush option
+stress-ng: warn:  [594] metrics-check: all bogo-op counters are zero, data may be incorrect
+stress-ng: metrc: [594] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [594]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [594] memrate               0     30.19     20.98      3.59         0.00           0.00
+stress-ng: info:  [594] skipped: 0
+stress-ng: info:  [594] passed: 8: memrate (8)
+stress-ng: info:  [594] failed: 0
+stress-ng: info:  [594] metrics untrustworthy: 0
+stress-ng: info:  [594] successful run completed in 30.20 secs
+2026-12-15T13:07:24Z ramp=250MB/s/worker start
+stress-ng: info:  [612] setting to a 30 secs run per stressor
+stress-ng: info:  [612] dispatching hogs: 8 memrate
+stress-ng: info:  [612] note: /proc/sys/kernel/sched_autogroup_enabled is 1 and this can impact scheduling throughput for processes not attached to a tty. Setting this to 0 may improve performance metrics
+stress-ng: info:  [612] note: 16 cpus have scaling governors set to powersave and this may impact performance; setting /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor to 'performance' may improve performance
+stress-ng: info:  [613] memrate: using 512M per stressor instance (total 512M of 4.23G available memory)
+stress-ng: info:  [613] memrate: cache flushing disabled, cache flushing can be enabled with --memrate-flush option
+stress-ng: warn:  [612] metrics-check: all bogo-op counters are zero, data may be incorrect
+stress-ng: metrc: [612] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [612]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [612] memrate               0     30.20     24.06      3.70         0.00           0.00
+stress-ng: info:  [612] skipped: 0
+stress-ng: info:  [612] passed: 8: memrate (8)
+stress-ng: info:  [612] failed: 0
+stress-ng: info:  [612] metrics untrustworthy: 0
+stress-ng: info:  [612] successful run completed in 30.20 secs
+2026-12-15T13:07:54Z ramp=500MB/s/worker start
+stress-ng: info:  [630] setting to a 30 secs run per stressor
+stress-ng: info:  [630] dispatching hogs: 8 memrate
+stress-ng: info:  [630] note: /proc/sys/kernel/sched_autogroup_enabled is 1 and this can impact scheduling throughput for processes not attached to a tty. Setting this to 0 may improve performance metrics
+stress-ng: info:  [630] note: 16 cpus have scaling governors set to powersave and this may impact performance; setting /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor to 'performance' may improve performance
+stress-ng: info:  [631] memrate: using 512M per stressor instance (total 512M of 4.23G available memory)
+stress-ng: info:  [631] memrate: cache flushing disabled, cache flushing can be enabled with --memrate-flush option
+stress-ng: metrc: [630] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [630]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [630] memrate               8     30.21     32.29      3.63         0.26           0.22
+stress-ng: info:  [630] skipped: 0
+stress-ng: info:  [630] passed: 8: memrate (8)
+stress-ng: info:  [630] failed: 0
+stress-ng: info:  [630] metrics untrustworthy: 0
+stress-ng: info:  [630] successful run completed in 30.21 secs
+2026-12-15T13:08:24Z ramp=1000MB/s/worker start
+stress-ng: info:  [648] setting to a 30 secs run per stressor
+stress-ng: info:  [648] dispatching hogs: 8 memrate
+stress-ng: info:  [648] note: /proc/sys/kernel/sched_autogroup_enabled is 1 and this can impact scheduling throughput for processes not attached to a tty. Setting this to 0 may improve performance metrics
+stress-ng: info:  [648] note: 16 cpus have scaling governors set to powersave and this may impact performance; setting /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor to 'performance' may improve performance
+stress-ng: info:  [649] memrate: using 512M per stressor instance (total 512M of 4.24G available memory)
+stress-ng: info:  [649] memrate: cache flushing disabled, cache flushing can be enabled with --memrate-flush option
+stress-ng: metrc: [648] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [648]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [648] memrate               8     30.15     57.08      3.21         0.27           0.13
+stress-ng: info:  [648] skipped: 0
+stress-ng: info:  [648] passed: 8: memrate (8)
+stress-ng: info:  [648] failed: 0
+stress-ng: info:  [648] metrics untrustworthy: 0
+stress-ng: info:  [648] successful run completed in 30.16 secs
+2026-12-15T13:08:54Z ramp=2000MB/s/worker start
+stress-ng: info:  [666] setting to a 30 secs run per stressor
+stress-ng: info:  [666] dispatching hogs: 8 memrate
+stress-ng: info:  [666] note: /proc/sys/kernel/sched_autogroup_enabled is 1 and this can impact scheduling throughput for processes not attached to a tty. Setting this to 0 may improve performance metrics
+stress-ng: info:  [666] note: 16 cpus have scaling governors set to powersave and this may impact performance; setting /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor to 'performance' may improve performance
+stress-ng: info:  [667] memrate: using 512M per stressor instance (total 512M of 3.92G available memory)
+stress-ng: info:  [667] memrate: cache flushing disabled, cache flushing can be enabled with --memrate-flush option
+stress-ng: metrc: [666] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [666]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [666] memrate              24     30.14     99.53      2.87         0.80           0.23
+stress-ng: info:  [666] skipped: 0
+stress-ng: info:  [666] passed: 8: memrate (8)
+stress-ng: info:  [666] failed: 0
+stress-ng: info:  [666] metrics untrustworthy: 0
+stress-ng: info:  [666] successful run completed in 30.14 secs
+2026-12-15T13:09:25Z ramp=4000MB/s/worker start
+stress-ng: info:  [684] setting to a 30 secs run per stressor
+stress-ng: info:  [684] dispatching hogs: 8 memrate
+stress-ng: info:  [684] note: /proc/sys/kernel/sched_autogroup_enabled is 1 and this can impact scheduling throughput for processes not attached to a tty. Setting this to 0 may improve performance metrics
+stress-ng: info:  [684] note: 16 cpus have scaling governors set to powersave and this may impact performance; setting /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor to 'performance' may improve performance
+stress-ng: info:  [685] memrate: using 512M per stressor instance (total 512M of 4.08G available memory)
+stress-ng: info:  [685] memrate: cache flushing disabled, cache flushing can be enabled with --memrate-flush option
+stress-ng: metrc: [684] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [684]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [684] memrate              40     30.16    170.82      3.06         1.33           0.23
+stress-ng: info:  [684] skipped: 0
+stress-ng: info:  [684] passed: 8: memrate (8)
+stress-ng: info:  [684] failed: 0
+stress-ng: info:  [684] metrics untrustworthy: 0
+stress-ng: info:  [684] successful run completed in 30.16 secs
+2026-12-15T13:09:55Z ramp=8000MB/s/worker start
+stress-ng: info:  [702] setting to a 30 secs run per stressor
+stress-ng: info:  [702] dispatching hogs: 8 memrate
+stress-ng: info:  [702] note: /proc/sys/kernel/sched_autogroup_enabled is 1 and this can impact scheduling throughput for processes not attached to a tty. Setting this to 0 may improve performance metrics
+stress-ng: info:  [702] note: 16 cpus have scaling governors set to powersave and this may impact performance; setting /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor to 'performance' may improve performance
+stress-ng: info:  [703] memrate: using 512M per stressor instance (total 512M of 4.22G available memory)
+stress-ng: info:  [703] memrate: cache flushing disabled, cache flushing can be enabled with --memrate-flush option
+stress-ng: metrc: [702] stressor       bogo ops real time  usr time  sys time   bogo ops/s     bogo ops/s
+stress-ng: metrc: [702]                           (secs)    (secs)    (secs)   (real time) (usr+sys time)
+stress-ng: metrc: [702] memrate              52     30.07    225.36      2.27         1.73           0.23
+stress-ng: info:  [702] skipped: 0
+stress-ng: info:  [702] passed: 8: memrate (8)
+stress-ng: info:  [702] failed: 0
+stress-ng: info:  [702] metrics untrustworthy: 0
+stress-ng: info:  [702] successful run completed in 30.08 secs
+2026-12-15T13:10:25Z idle start
+2026-12-15T13:11:55Z done

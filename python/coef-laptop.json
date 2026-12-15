@@ -1,0 +1,11 @@
+{
+  "package": {
+    "intercept": -2.322841,
+    "weights": {
+      "ratio": 0.312544,
+      "awake": 24.235644,
+      "miss_gbps": -0.018416,
+      "disk_idle": 2.357912
+    }
+  }
+}

@@ -99,6 +99,8 @@ def main():
         snap = [d for d in glob.glob(os.path.join(tmp, "*")) if os.path.isdir(d)]
         if len(snap) != 1:
             sys.exit(f"expected one snapshot directory in prometheus.tar.gz, found {len(snap)}")
+        # Prometheus names a snapshot after the time it was taken (20261215T135237Z-...).
+        taken = datetime.strptime(os.path.basename(snap[0])[:16], "%Y%m%dT%H%M%SZ").strftime("%Y-%m-%dT%H:%M:%SZ")
         shutil.copytree(snap[0], os.path.join(dest, "tsdb"),
                         ignore=lambda d, names: [n for n in names if d == snap[0] and n in RUNTIME_FILES])
         for f in glob.glob(os.path.join(tmp, "*.log")):
@@ -113,6 +115,9 @@ def main():
     perf = "yes" if "perf=1" in first else "no"
     starts = [l.split()[0] for l in runs_log.splitlines() if l.split()[3:4] == ["apply"]]
     end = next((l.split()[0] for l in runs_log.splitlines() if "captured" in l), runs_log.splitlines()[-1].split()[0])
+    # "captured" is logged after the tarball is written, which takes minutes for a
+    # large TSDB; steps after the snapshot have no samples and would read as 0 W.
+    end = min(end, taken)
     rng = f"{starts[0]}..{end}"
 
     with labdata.serve([a.name]) as urls:

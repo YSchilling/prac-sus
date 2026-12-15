@@ -39,3 +39,5 @@ lab-1201-cleanroom-sut01,sut-01,image-app,clean-room,yes,test,clean-room image a
 lab-1201-v3-default,sut-02,*,default,yes,test,live check of image v3 (coef-auto.json) on default tuning
 lab-1213-v4,sut-02,*,default,yes,test,first make lab-run; image v4 live with coefficients picked by the hardware flags
 lab-1215-cpu,sut-02,*,default,yes,train,
+laptop-1215-train,power-kind-worker,*,default,yes,train,
+laptop-1215-test,power-kind-worker,*,default,yes,test,

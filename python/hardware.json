@@ -5,6 +5,11 @@
       "machine_type": "X11SPi-TF",
       "coef": "coef-auto.json",
       "note": "ISE lab SUTs sut-01 and sut-02; default and clean-room tuning; needs node-exporter's perf collector"
+    },
+    {
+      "cpu_model": "13th Gen Intel(R) Core(TM) i5-13500H",
+      "machine_type": "LNVNB161216",
+      "coef": "coef-laptop.json"
     }
   ],
   "fallback": {
