@@ -41,3 +41,5 @@ lab-1213-v4,sut-02,*,default,yes,test,first make lab-run; image v4 live with coe
 lab-1215-cpu,sut-02,*,default,yes,train,
 laptop-1215-train,power-kind-worker,*,default,yes,train,
 laptop-1215-test,power-kind-worker,*,default,yes,test,
+zeus-1215,sut-zeus,*,default,yes,test,"home server outside the lab, i7-8700, single-node k3s in LXC; package capped at 65 W from 50 % load"
+zeus-1215,sut-zeus,mixed,default,yes,locked,new workload

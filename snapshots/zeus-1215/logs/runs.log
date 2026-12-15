@@ -1,0 +1,17 @@
+2026-12-15T13:48:51Z start rounds=1 jobs=/root/prac-sus/workloads/cpu-bound.yaml /root/prac-sus/workloads/memory-bound.yaml /root/prac-sus/workloads/io-bound.yaml /root/prac-sus/workloads/sqlite-app.yaml /root/prac-sus/workloads/image-app.yaml /root/prac-sus/workloads/mixed.yaml node=praxas-sut perf=1
+2026-12-15T13:48:51Z kepler staleness already 5s
+2026-12-15T13:48:51Z perf collector already on
+2026-12-15T13:49:21Z round=1 job=cpu-bound apply
+2026-12-15T14:06:22Z round=1 job=cpu-bound complete
+2026-12-15T14:07:23Z round=1 job=memory-bound apply
+2026-12-15T14:26:09Z round=1 job=memory-bound complete
+2026-12-15T14:27:09Z round=1 job=io-bound apply
+2026-12-15T14:42:37Z round=1 job=io-bound complete
+2026-12-15T14:43:37Z round=1 job=sqlite-app apply
+2026-12-15T15:06:05Z round=1 job=sqlite-app complete
+2026-12-15T15:07:05Z round=1 job=image-app apply
+2026-12-15T15:13:42Z round=1 job=image-app complete
+2026-12-15T15:14:43Z round=1 job=mixed apply
+2026-12-15T15:35:14Z round=1 job=mixed complete
+2026-12-15T15:36:18Z captured in-cluster Prometheus snapshot 20261215T153614Z-1b6c46485dfca11e
+2026-12-15T15:36:18Z done
