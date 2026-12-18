@@ -361,7 +361,7 @@ def build(f):
             + line_chart(f, labels, [("Package MAE (W)", [f"v{i}_package_mae" for i in idx]),
                                      ("DRAM MAE (W)", [f"v{i}_dram_mae" for i in idx])],
                          marks={labels.index(v("v6_label")): "①", labels.index(v("v7_label")): "②",
-                                labels.index(v("v8_label")): "③ ④"})
+                                labels.index(v("v8_label")): "③④"})
             + '<p class="dim mt-s">① cache misses · ② RAPL labels · ③ disk input · ④ tuning profiles · '
             "⑤ new hardware, after the lab</p>",
             next(t), notes=(
