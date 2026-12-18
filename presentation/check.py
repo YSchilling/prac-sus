@@ -4,14 +4,14 @@
     .venv/bin/python presentation/check.py [presentation/html/index.html] [--list]
 
 Fails if
-- build.py types a number into slide text (any digit in a string literal of build() or backup(),
+- build.py types a number into slide text (any digit in a string literal of build() or a diagram,
   apart from names like sut-01, FR3 or a commit hash);
 - the deck shows a number that no fact in presentation/facts.py produced, or a chart value
   that is not a fact's value;
 - presentation/facts.json is stale: an input of the lab facts changed since it was computed
   (make slides recomputes it);
 - the main part is not 11-13 minutes by its slides' data-seconds, or has more than 13 slides;
-- the expected questions and the backup slides do not match one to one (20 of each).
+- a slide has no data-seconds: there are no backup slides, every slide is part of the talk.
 --list prints every number on every slide with the fact and source behind it.
 """
 import argparse
@@ -28,12 +28,11 @@ import facts as factsmod  # noqa: E402
 
 NUMBER = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
 # Names that contain digits but are not numbers.
-IDENTIFIERS = [r"\bsut-0\d\b", r"\bN?FR\d\b", r"\bXeon Silver \d+\b", r"\bi\d-\d+[A-Z]*\b", r"\b[0-9a-f]{7}\b"]
+IDENTIFIERS = [r"1 − e\^", r"\bsut-0\d\b", r"\bN?FR\d\b", r"\bXeon Silver \d+\b", r"\bi\d-\d+[A-Z]*\b", r"\b[0-9a-f]{7}\b"]
 TAG = re.compile(r"<[^>]*>")
 NOT_TEXT_KWARGS = {"number_format"}
 MAIN_SECONDS = (11 * 60, 13 * 60)
-MAIN_SLIDES = 13
-QUESTIONS = 20
+MAIN_SLIDES = 15
 
 
 def strip_identifiers(text):
@@ -47,14 +46,14 @@ def strip_identifiers(text):
 
 
 def typed_numbers(path=os.path.join(HERE, "build.py")):
-    """Digits in string literals that end up on slides: build(), backup() and the text constants."""
+    """Digits in string literals that end up on slides: build(), the diagrams and the text constants."""
     tree = ast.parse(open(path).read())
     found = []
     skip = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.keyword) and node.arg in NOT_TEXT_KWARGS:
             skip.add(id(node.value))
-    scopes = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in ("build", "backup")]
+    scopes = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in ("build", "system_diagram", "model_diagram")]
     scopes += [n for n in tree.body if isinstance(n, ast.Assign) and any(
         isinstance(t, ast.Name) and t.id in ("AUTHORS", "COURSE", "REPO") for t in n.targets)]
     for scope in scopes:
@@ -134,14 +133,13 @@ def check(deck, f, listing=False):
             problems.append(f"commit {h} on a slide does not exist")
 
     timings = [int(sl["seconds"]) for sl in slides if sl["seconds"]]
-    questions = [sl["question"] for sl in slides if sl["question"]]
     total = sum(timings)
     if not MAIN_SECONDS[0] <= total <= MAIN_SECONDS[1]:
         problems.append(f"main part takes {total} s by its slides, outside {MAIN_SECONDS[0]}-{MAIN_SECONDS[1]} s")
     if len(timings) > MAIN_SLIDES:
         problems.append(f"{len(timings)} main slides, more than {MAIN_SLIDES}")
-    if len(questions) != QUESTIONS or len(set(questions)) != QUESTIONS:
-        problems.append(f"{len(set(questions))} distinct backup questions on {len(questions)} slides, want {QUESTIONS}")
+    if len(timings) != len(slides):
+        problems.append(f"{len(slides) - len(timings)} slides have no data-seconds: every slide is part of the talk")
 
     if listing:
         for slide, where, t, keys in rows:
@@ -150,7 +148,7 @@ def check(deck, f, listing=False):
     sourced = sum(1 for *_, k in rows if k)
     print(f"{deck}: {len(rows)} numbers on {len(slides)} slides, {sourced} sourced, {len(rows) - sourced} unsourced; "
           f"{len(values)} chart values; main part {len(timings)} slides, {total // 60} min {total % 60} s; "
-          f"{len(set(questions))} backup questions")
+          f"{sum(1 for sl in slides if sl['seconds'])} timed")
     return problems
 
 

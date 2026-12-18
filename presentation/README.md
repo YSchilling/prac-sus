@@ -1,8 +1,11 @@
 # Presentation (12 Jan)
 
-`make slides` builds `presentation/html/index.html`: 13 slides for a
-12-minute talk, then 20 backup slides, one per question we expect. Every
-number on it is computed from this repository when it is built.
+`make slides` builds `presentation/html/index.html`: 15 slides for a
+12-minute talk (title, contents, question, system diagram, model, the journey
+through five pitfalls, deployment, results, learnings). There are no backup
+slides: answers to likely questions, and what only we need (commands, step
+counts, commits), are in the speaker notes (S). Every number on it is
+computed from this repository when it is built.
 
 ```sh
 make slides          # then open presentation/html/index.html in a browser
@@ -51,8 +54,8 @@ Their source line says so.
   the text of a fact, and every chart value (`data-value`) is a fact's value;
   charts have value labels and no axis numbers, so nothing is unsourced;
 - `facts.json` is current for the repository as it is;
-- the main part's `data-seconds` sum to 11–13 minutes on at most 13 slides,
-  and the 20 expected questions have one backup slide each.
+- every slide has its `data-seconds`, and they sum to 11–13 minutes on at
+  most 15 slides.
 
 `python -m unittest discover -s presentation` runs the same check on a fresh
 build (part of `make test`).

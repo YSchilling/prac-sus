@@ -29,7 +29,7 @@ COURSE = "Praktikum Sustainable Software"
 REPO = "github.com/YSchilling/prac-sus"
 THEMES = "tum,corporate-clean,minimal-white,academic-paper,tokyo-night"
 # Seconds per main slide, in order; check.py wants their sum within the talk's slot.
-TIMES = [30, 60, 75, 60, 60, 75, 60, 75, 60, 75, 60, 45, 10]
+TIMES = [20, 20, 50, 60, 75, 60, 50, 60, 50, 60, 50, 60, 60, 40, 10]
 # Chart geometry (SVG user units), not slide text.
 CHART_W, CHART_H, PAD_L, PAD_B, PAD_T = 1000, 440, 40, 56, 40
 LABEL_W = 300
@@ -180,41 +180,147 @@ def sampling_steps(f):
     return sorted((k for k in f.items if k.startswith("sampling_") and k.endswith("_step")), key=f.value)
 
 
-def calibration_minutes(f):
-    return [k.removeprefix("cal_minutes_") for k in sorted((k for k in f.items if k.startswith("cal_minutes_")), key=f.value)]
+def diagram(nodes, edges, groups=(), width=1700, height=600):
+    """A graph drawn as SVG. nodes: {id: (x, y, w, h, title, subtitle, style)} with style n0-n3 (n3 outlined);
+    edges: [(from, to, label)], straight right/left or down/up between the boxes, labelled near their start;
+    (from, to, label, y) runs as an elbow through height y instead; groups: [(x, y, w, h, label)]."""
+    out = [f'<svg class="diagram" viewBox="0 0 {width} {height}" role="img">'
+           '<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" '
+           'orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker></defs>']
+    for x, y, w, h, label in groups:
+        out.append(f'<rect class="grp" x="{x}" y="{y}" width="{w}" height="{h}" rx="14"/>'
+                   f'<text class="g" x="{x + 18}" y="{y + 32}">{esc(label)}</text>')
+    for a, b, label, *elbow in edges:
+        ax, ay, aw, ah = nodes[a][:4]
+        bx, by, bw, bh = nodes[b][:4]
+        if elbow:
+            x1, x2, mid = ax + aw / 2, bx + bw / 2, elbow[0]
+            y1, y2 = (ay + ah, by) if by > ay else (ay, by + bh)
+            out.append(f'<polyline class="edge" style="fill:none" points="{x1:.0f},{y1:.0f} {x1:.0f},{mid} {x2:.0f},{mid} '
+                       f'{x2:.0f},{y2:.0f}" marker-end="url(#arr)"/>')
+            if label:
+                out.append(f'<text class="el" x="{(x1 + x2) / 2:.0f}" y="{mid - 12}" text-anchor="middle">{esc(label)}</text>')
+            continue
+        if bx >= ax + aw:
+            x1, y1, x2, y2 = ax + aw, ay + ah / 2, bx, by + bh / 2
+        elif bx + bw <= ax:
+            x1, y1, x2, y2 = ax, ay + ah / 2, bx + bw, by + bh / 2
+        elif by >= ay + ah:
+            x1, y1, x2, y2 = ax + aw / 2, ay + ah, bx + bw / 2, by
+        else:
+            x1, y1, x2, y2 = ax + aw / 2, ay, bx + bw / 2, by + bh
+        out.append(f'<line class="edge" x1="{x1:.0f}" y1="{y1:.0f}" x2="{x2:.0f}" y2="{y2:.0f}" marker-end="url(#arr)"/>')
+        if label:
+            mx, my = x1 + (x2 - x1) * 0.3, y1 + (y2 - y1) * 0.3
+            out.append(f'<text class="el" x="{mx:.0f}" y="{my - 10:.0f}" text-anchor="middle">{esc(label)}</text>')
+    for x, y, w, h, title, sub, style in nodes.values():
+        out.append(f'<rect class="node {style}" x="{x}" y="{y}" width="{w}" height="{h}" rx="10"/>'
+                   f'<text class="t {style}" x="{x + w / 2}" y="{y + (h / 2 if not sub else h / 2 - 6)}" '
+                   f'text-anchor="middle" dominant-baseline="middle">{esc(title)}</text>')
+        if sub:
+            out.append(f'<text class="s {style}" x="{x + w / 2}" y="{y + h / 2 + 24}" text-anchor="middle" '
+                       f'dominant-baseline="middle">{esc(sub)}</text>')
+    return "".join(out) + "</svg>"
+
+
+def system_diagram():
+    """Training on bare metal above, inference in a VM below."""
+    nodes = {
+        "jobs": (40, 90, 270, 96, "Workloads", "Kubernetes Jobs", "n2"),
+        "ne": (390, 90, 300, 96, "node-exporter", "counters + RAPL", "n0"),
+        "snap": (770, 90, 270, 96, "Prometheus", "snapshot + truth", "n0"),
+        "train": (1120, 90, 250, 96, "train.py", "fit per zone", "n1"),
+        "coef": (1430, 90, 230, 96, "Coefficients", "per CPU, board", "n1"),
+        "vm": (390, 400, 300, 96, "node-exporter", "VM counters only", "n3"),
+        "pm": (770, 400, 360, 96, "Power model", "DaemonSet", "n0"),
+        "out": (1210, 400, 450, 96, "Node and pod watts", "/metrics", "n1"),
+    }
+    edges = [("jobs", "ne", ""), ("ne", "snap", ""), ("snap", "train", ""), ("train", "coef", ""),
+             ("vm", "pm", ""), ("pm", "out", ""), ("coef", "pm", "picked by CPU model and board", 300)]
+    groups = [(20, 40, 1660, 170, "Bare metal in the lab: learn"), (20, 350, 1660, 170, "Any VM: predict")]
+    return diagram(nodes, edges, groups, height=540)
+
+
+def model_diagram(f):
+    """Inputs as rows, the two zones as columns, each fitted weight where they meet."""
+    v = f.__getitem__
+    zones = [("Package", f"base {v('coef_package_intercept')} W", "z0"), ("DRAM", f"base {v('coef_dram_intercept')} W", "z1")]
+    rows = [("CPU share", "busy time per core", ["coef_package_ratio", None]),
+            ("Awake", "wake-up from deep sleep", ["coef_package_awake", "coef_dram_awake"]),
+            ("Cache misses", "GB/s, virtual PMU", ["coef_package_miss_gbps", "coef_dram_miss_gbps"]),
+            ("Disk busy time", "I/O waits", ["coef_package_disk_idle", "coef_dram_disk_busy"])]
+    cells = ['<div></div>'] + [f'<div class="zone {c}"><b>{esc(n)}</b><span>{esc(sub)}</span></div>' for n, sub, c in zones]
+    for name, sub, keys in rows:
+        cells.append(f'<div class="inp"><b>{esc(name)}</b><span>{esc(sub)}</span></div>')
+        cells += [f'<div class="w {zones[i][2]}">+ {esc(v(k))} W</div>' if k else '<div class="w none">–</div>'
+                  for i, k in enumerate(keys)]
+    return '<div class="mgrid">' + "".join(cells) + "</div>"
 
 
 def build(f):
     d = Deck(f)
     v = f.__getitem__
+    t = iter(TIMES)
 
-    # 1 ---------------------------------------------------------------- title
+    # ---------------------------------------------------------------- title
     d.slide("Predicting server power from inside a VM",
             '<p class="lede mt-m">A linear power model for Kubernetes nodes, and what we got wrong on the way</p>'
             f'<div class="speaker"><div class="av"></div><div><b>{esc(AUTHORS)}</b>'
             f'<span>{esc(COURSE)} · TUM School of CIT · {esc(v("date_presentation"))}</span></div></div>',
-            TIMES[0], cover=True, kicker="Project presentation", notes=(
+            next(t), cover=True, notes=(
                 "We built a model that tells a Kubernetes node how many watts it draws, using only what a virtual "
                 "machine can see.\n\nThis talk is the story of how we got there, and mostly of what we got wrong on "
                 "the way: five pitfalls, each with the number that showed it."))
 
-    # 2 ---------------------------------------------------------------- the question
+    # ---------------------------------------------------------------- contents
+    d.slide("Contents", '<div class="stack mt-m">' + "".join(
+        f'<div class="agenda-row"><span class="num">→</span><span class="t">{esc(a)}</span>'
+        f'<span class="d">{esc(b)}</span></div>' for a, b in [
+            ("The question and our setup", "goal, lab, pipeline"),
+            ("The model", "four inputs, two zones"),
+            ("The journey: five pitfalls", "inputs, labels, idle, tuning, hardware"),
+            ("In the cluster", "online, per pod"),
+            ("Results and learnings", "test data, blind test")]) + "</div>",
+        next(t), notes="Five parts. The middle one, the pitfalls, is the main part of the talk.")
+
+    # ---------------------------------------------------------------- the question
     d.slide("The question", points([
         "!A VM cannot read its power: RAPL is below the hypervisor",
         "Predict package and DRAM watts per node, then split them across pods",
-        "Inputs: only counters a VM sees, CPU time, cache misses, disk busy time",
-        "Truth: RAPL on two bare-metal Xeon Silver 4114 servers (sut-01, sut-02) with Kubernetes and Prometheus",
+        "Learn on bare metal: two Xeon Silver 4114 servers with Kubernetes, RAPL as truth",
         f"Online and offline, inference below {v('req_latency_ms')} ms, sampling every "
         f"{v('req_sampling_lo')}–{v('req_sampling_hi')} s",
-    ]) + '<div class="mt-l">' + flow([("VM counters", "CPU, cache, disk", "soft"), ("Linear model", "per zone", ""),
-                                       ("Node watts", "package, DRAM", ""), ("Pod watts", "CPU share", "deep")]) + "</div>",
-        TIMES[1], kicker="Goal", notes=(
-            "Cloud tenants cannot read power counters: RAPL and the BMC sit below the hypervisor.\n\n"
-            "So we predict the node's package and DRAM power from counters a VM does see, and split it across pods. "
-            "The ISE lab gives us bare-metal truth to learn from: two Xeon servers whose RAPL counters we record next "
-            "to the VM-visible ones."))
+    ]), next(t), notes=(
+        "Cloud tenants cannot read power counters: RAPL and the BMC sit below the hypervisor.\n\n"
+        "So we predict the node's package and DRAM power from counters a VM does see, and split it across pods.\n\n"
+        "The ISE lab gives us bare-metal truth to learn from: sut-01 and sut-02, whose RAPL counters we record "
+        "next to the VM-visible ones."))
 
-    # 3 ---------------------------------------------------------------- the journey
+    # ---------------------------------------------------------------- system
+    d.slide("Learn on bare metal, predict in any VM", system_diagram(), next(t), notes=(
+        "Top row: in the lab we run workloads as Kubernetes Jobs, record node-exporter's counters and RAPL in "
+        "Prometheus, take a snapshot, and fit one coefficient file per CPU and board.\n\n"
+        "Bottom row: in a VM, the model runs as a DaemonSet, reads only the counters the VM sees, picks its "
+        "coefficients by CPU model and board, and serves node and pod watts on /metrics.\n\n"
+        f"For us: every step is one command (make lab-run, make models, make eval). Data: {v('lab_snapshots')} lab "
+        f"runs, {v('lab_hours')} h of jobs, {v('workloads')} workloads. Train {v('steps_train')} steps, test "
+        f"{v('steps_test')}, locked {v('steps_locked')}; locked data only at milestones, blind data once. "
+        f"{v('commits')} commits since {v('first_commit')}: Richard {v('commits_richard')}, Yorick {v('commits_yorick')}."))
+
+    # ---------------------------------------------------------------- the model
+    d.slide("The model", model_diagram(f)
+            + f'<p class="dim mt-s">Linear per zone; weights in W per unit of input; awake = 1 − e^(−r/s) with s = '
+            f'{esc(v("coef_package_awake_scale"))} (package), {esc(v("coef_dram_awake_scale"))} (DRAM)</p>',
+            next(t), notes=(
+                "Four inputs, two zones, one linear model per zone. The numbers on the edges are the fitted weights "
+                "of the default profile.\n\nAwake models the jump out of deep sleep: for DRAM the scale is so small "
+                "that it is almost an on/off switch for self-refresh.\n\nWhy linear: few inputs with a physical "
+                "meaning, it extrapolates to loads it has not seen, and it fits in seconds "
+                f"({v('train_seconds')} s per file, {v('train_reproduces')}; limit {v('req_training_h')} h).\n\n"
+                "If asked about the VM: CPU share and disk busy time come from node-exporter in any VM; cache misses "
+                "and cycles need a virtual PMU, which the course confirmed."))
+
+    # ---------------------------------------------------------------- the journey
     versions = factsmod.lineage()
     per_day = {}
     for i, (_, day, _) in enumerate(versions):
@@ -228,115 +334,100 @@ def build(f):
                           ("DRAM MAE (W)", [f"v{i}_dram_mae" for i in idx])])
             + f'<p class="dim mt-s">① {esc(v("v6_label"))} cache misses · ② {esc(v("v7_label"))} RAPL labels · '
             f'③ ④ {esc(v("v8_label"))} disk input, tuning profiles · ⑤ new hardware</p>',
-            TIMES[2], kicker="Journey", notes=(
+            next(t), notes=(
                 f"Every version of the model we ever committed, {v('model_versions')} of them, replayed on today's "
                 f"test set: {v('test_steps')} ten-second steps the models never trained on, scored against RAPL. "
                 "Shown is the last version of each day.\n\nThe circled numbers are the pitfalls of the next slides.\n\n"
                 f"Note the bumps: the VM-compatible model of {v('v1_label')} was no better than the one that read the "
                 f"clock, and DRAM got worse on {v('v3_label')}, a feature fitted on one machine and on lagging labels."))
 
-    # 4 ---------------------------------------------------------------- how we worked
-    d.slide("How we worked",
-            '<p class="lead">One command per step</p>'
-            + flow([("Record", "make lab-run", "soft"), ("Fetch", "make lab-run", "soft"), ("Train", "make models", ""),
-                    ("Evaluate", "make eval", ""), ("Deploy", "kubectl apply", "deep")])
-            + '<div class="mt-l">' + points([
-                "!Data with roles",
-                f"{v('lab_snapshots')} lab runs, {v('lab_hours')} h of jobs, {v('workloads')} workloads, both tunings",
-                f"Train {v('steps_train')} steps · test {v('steps_test')} · locked {v('steps_locked')}",
-                "Locked data is scored only at milestones; blind data once",
-                f"{v('commits')} commits since {v('first_commit')}: Richard {v('commits_richard')}, "
-                f"Yorick {v('commits_yorick')}",
-            ], small=True) + "</div>",
-            TIMES[3], kicker="Method", notes=(
-                "Two things made the journey measurable.\n\nFirst, every step is one command, so a lab run is booked, "
-                "recorded, fetched and registered without hand work.\n\nSecond, a registry says for every job whether "
-                "it is training, test or locked data, so we could not quietly tune on our test set. Blind data was "
-                "looked at exactly once."))
-
-    # 5 ---------------------------------------------------------------- pitfall 1
+    # ---------------------------------------------------------------- pitfall 1
     d.slide("① CPU time is not enough",
             '<p class="lead">Memory traffic is invisible in CPU time; cache misses make it visible</p>'
             + bar_chart(f, ["CPU + clock (not in a VM)", "CPU time only", "+ cache misses"],
                         [("Package MAE (W)", ["v0_package_mae", "v1_package_mae", "v6_package_mae"]),
                          ("DRAM MAE (W)", ["v0_dram_mae", "v1_dram_mae", "v6_dram_mae"])]),
-            TIMES[4], kicker="Pitfall ① · inputs", notes=(
+            next(t), notes=(
                 f"Our first model on {v('v0_label')} used the CPU clock frequency, which a VM cannot read, so it had "
                 f"to go.\n\nThe CPU-only model that replaced it misses everything memory does: DRAM is off by "
-                f"{v('cpu_only_dram_mae')} W.\n\nCache misses, readable in a VM with a virtual PMU, which the course "
-                f"confirmed, cut the error on {v('v6_label')} to {v('v6_package_mae')} W package and "
-                f"{v('v6_dram_mae')} W DRAM."))
+                f"{v('cpu_only_dram_mae')} W.\n\nCache misses, readable in a VM with a virtual PMU, cut the error on "
+                f"{v('v6_label')} to {v('v6_package_mae')} W package and {v('v6_dram_mae')} W DRAM."))
 
-    # 6 ---------------------------------------------------------------- pitfall 2
+    # ---------------------------------------------------------------- pitfall 2
     d.slide("② Our ground truth was lagging",
             '<p class="lead">Kepler served cached values; RAPL counters did not</p><div class="split">'
-            + points([f"Lab setting {v('kepler_stale_lab_s')} s, scrape {v('kepler_scrape_s')} s",
-                      f"So Kepler repeated itself at {v('kepler_before_repeat')} % of steps",
+            + points([f"Kepler kept values {v('kepler_stale_lab_s')} s, we scraped every {v('kepler_scrape_s')} s",
+                      f"So it repeated itself at {v('kepler_before_repeat')} % of steps",
                       "We fitted a smoothing step to that lag, then threw it out",
-                      f"!Fix: RAPL labels, staleness {v('kepler_stale_ours_s')} s",
-                      f"Model: {v('v7_package_mae')} W package, {v('v7_dram_mae')} W DRAM"], small=True)
+                      "!Fix: train on RAPL, set Kepler's cache ourselves"], small=True)
             + bar_chart(f, ["Lab setting", "Our setting"],
                         [("Kepler vs RAPL, package MAE (W)", ["kepler_before_mae", "kepler_after_mae"])])
             + "</div>",
-            TIMES[5], kicker="Pitfall ② · labels", notes=(
+            next(t), notes=(
                 f"Until {v('v7_label')} we trained on Kepler, the course's power exporter. Its cache lived "
                 f"{v('kepler_stale_lab_s')} s, longer than the {v('kepler_scrape_s')} s scrape, so it repeated its "
                 f"previous value at {v('kepler_before_repeat')} % of steps and lagged every load change.\n\n"
                 "We even adopted a smoothing step that fitted this lag, and dropped it once we compared against the "
-                f"RAPL counters themselves.\n\nWith staleness {v('kepler_stale_ours_s')} s Kepler matches RAPL. "
-                "Lesson: check the labels before the model."))
+                f"RAPL counters themselves.\n\nWith staleness {v('kepler_stale_ours_s')} s Kepler matches RAPL "
+                f"({v('kepler_after_repeat')} % repeats). On RAPL labels the model went to {v('v7_package_mae')} W "
+                f"package and {v('v7_dram_mae')} W DRAM.\n\nLesson: check the labels before the model. If asked about "
+                "RAPL itself: we treat it as truth, as the course scorer does; the SUTs have no wall meter."))
 
-    # 7 ---------------------------------------------------------------- pitfall 3
+    # ---------------------------------------------------------------- pitfall 3
     d.slide("③ Idle is not zero, light load is not idle",
             '<p class="lead">Awake term for the wake-up, disk busy time for I/O waits</p>'
             + bar_chart(f, ["Idle phases", "SQLite app"],
                         [("Package MAE before the disk input (W)", ["idle_before_package", "sqlite_before_package"]),
                          ("After (W)", ["idle_after_package", "sqlite_after_package"])]),
-            TIMES[6], kicker="Pitfall ③ · light load", notes=(
+            next(t), notes=(
                 "At idle, CPU share is near zero for everything, so the model could not tell an idle server from one "
-                "waiting on its disk, as the SQLite app does.\n\nTwo inputs fixed it: an awake term, one minus e to "
-                "the minus CPU share over a scale, for the jump out of deep sleep, and disk busy time, which only "
-                "counts when the CPU is close to idle."))
+                "waiting on its disk, as the SQLite app does.\n\nTwo inputs fixed it: the awake term for the jump out "
+                "of deep sleep, and disk busy time, which only counts when the CPU is close to idle."))
 
-    # 8 ---------------------------------------------------------------- pitfall 4
+    # ---------------------------------------------------------------- pitfall 4
     d.slide("④ One machine, two power curves",
             '<p class="lead">A VM is not told its tuning; its cycle counters tell</p><div class="split">'
             + points([f"Cycles per reference cycle: {v('cycles_default')} default, {v('cycles_cleanroom')} clean-room",
-                      f"First rule (load ≥ {v('detect_old_minload')} %): right on {v('detect_old_acc')} % of steps",
-                      f"!Load ≥ {v('detect_new_minload')} %, {v('detect_window_s')} s window: {v('detect_new_acc')} %",
+                      f"First rule: right on {v('detect_old_acc')} % of steps",
+                      f"!Only loaded steps, {v('detect_window_s')} s window: {v('detect_new_acc')} %",
                       f"Clean-room test: {v('cr_package_mae')} W package"], small=True)
             + bar_chart(f, ["Idle", "Full load"],
                         [("Default, package (W)", ["tuning_idle_default", "tuning_full_default"]),
                          ("Clean-room (W)", ["tuning_idle_cleanroom", "tuning_full_cleanroom"])])
             + "</div>",
-            TIMES[7], kicker="Pitfall ④ · tuning", notes=(
+            next(t), notes=(
                 f"The lab runs the same servers in two tunings. Clean-room pins every core at one frequency: idle "
                 f"package {v('tuning_idle_cleanroom')} W instead of {v('tuning_idle_default')} W. A VM is not told "
                 f"which one it runs on.\n\nCycles per reference cycle tell: {v('cycles_default')} on default, "
                 f"{v('cycles_cleanroom')} on clean-room.\n\nOur first rule averaged every step with "
                 f"{v('detect_old_minload')} % CPU or more and misfired on light load; averaging only steps with "
-                f"{v('detect_new_minload')} % CPU over {v('detect_window_s')} s fixed it."))
+                f"{v('detect_new_minload')} % CPU over {v('detect_window_s')} s, threshold "
+                f"{v('detect_new_threshold')}, fixed it ({v('detect_steps')} steps scored).\n\nIf asked: single steps "
+                f"reach {v('cycles_default_low')} on default, that is why we average; idle steps do not count, so "
+                "idle cannot flip the profile; after a change the new profile wins once it holds the window."))
 
-    # 9 ---------------------------------------------------------------- online
+    # ---------------------------------------------------------------- online
     steps = sampling_steps(f)
     d.slide("Online in the cluster",
             '<p class="lead">A DaemonSet with /metrics; coefficients picked by CPU model and board</p><div class="split">'
-            + points([f"One step: {v('latency_median_ms')} ms median, {v('latency_max_ms')} ms worst "
-                      f"(limit {v('req_latency_ms')} ms)",
-                      f"!Per pod (Yorick): {v('pod_pkg_mae')} W package, {v('pod_dram_mae')} W DRAM against Kepler",
-                      f"Pods above the node's active watts: {v('pod_over_before')} → {v('pod_over_after')} steps",
+            + points([f"One step: {v('latency_median_ms')} ms (limit {v('req_latency_ms')} ms)",
+                      "!Per pod: its CPU share of the active watts",
+                      f"Against Kepler per pod: {v('pod_pkg_mae')} W package, {v('pod_dram_mae')} W DRAM",
                       "Same coefficients at every sampling step"], small=True)
             + line_chart(f, [f"{v(k)} s" for k in steps],
                          [("Package MAE (W)", [k.replace("_step", "_pkg") for k in steps]),
                           ("DRAM MAE (W)", [k.replace("_step", "_dram") for k in steps])])
             + "</div>",
-            TIMES[8], kicker="Deployment", notes=(
+            next(t), notes=(
                 "The model runs as a DaemonSet with a metrics endpoint that Prometheus scrapes, and picks its "
                 "coefficients from the CPU model and board.\n\nYorick's pod split hands each pod its CPU share of the "
-                "active watts and never more than the node has. Against Kepler's own per-pod numbers the error is "
-                f"{v('pod_pkg_mae')} W per pod."))
+                f"active watts and never more than the node has (steps above it: {v('pod_over_before')} before, "
+                f"{v('pod_over_after')} after). Against Kepler's own per-pod numbers the error is "
+                f"{v('pod_pkg_mae')} W per pod; there is no independent per-pod truth.\n\nLatency: "
+                f"{v('latency_median_ms')} ms median, {v('latency_max_ms')} ms worst, measured on a laptop against a "
+                "served snapshot, mostly Prometheus queries."))
 
-    # 10 --------------------------------------------------------------- pitfall 5
+    # ---------------------------------------------------------------- pitfall 5
     d.slide("⑤ A model does not travel",
             f'<p class="lead">Package MAE on two machines outside the lab; only the laptop has '
             f'{esc(v("laptop_train_min"))} min of its own data</p>'
@@ -344,7 +435,7 @@ def build(f):
                              "i7-8700 server: Xeon model"],
                          ["laptop_own_mae", "laptop_fallback_mae", "laptop_xeon_mae", "zeus_fallback_package_mae",
                           "zeus_xeon_package_mae"], colors=[0, 2, 1, 2, 1], unit=" W"),
-            TIMES[9], kicker="Pitfall ⑤ · new hardware", notes=(
+            next(t), notes=(
                 f"On {v('date_new_hardware')} we get {v('new_hardware_hours')} hours on hardware we have never seen, "
                 "so we tried two machines of our own: Yorick's home server with an i7-8700 and a laptop.\n\nOur Xeon "
                 f"model is off by {v('zeus_xeon_package_mae')} W on the server and {v('laptop_xeon_mae')} W on the "
@@ -352,9 +443,10 @@ def build(f):
                 f"{v('laptop_train_min')} minutes of the laptop's own data, through the same pipeline, give "
                 f"{v('laptop_own_mae')} W. A second test on the lab data says {v('cal_minutes_10')} minutes per "
                 f"workload come close to all the data: {v('cal_def_10_refit_pkg')} W against "
-                f"{v('cal_def_all_refit_pkg')} W."))
+                f"{v('cal_def_all_refit_pkg')} W.\n\nIf asked: the laptop is a hybrid CPU without a DRAM domain, so "
+                "package only; unknown hardware gets a fallback model and a warning in the log."))
 
-    # 11 --------------------------------------------------------------- where we stand
+    # ---------------------------------------------------------------- where we stand
     d.slide("Where we stand",
             f'<p class="lead">Against RAPL, on data the model never trained on: {esc(v("improvement_package"))}× '
             "better than CPU time alone</p>" + table([
@@ -366,187 +458,35 @@ def build(f):
                  f"{v('hotel_package_energy')} %"],
                 ["CPU time only, for comparison", f"{v('cpu_only_package_mae')} W", f"{v('cpu_only_dram_mae')} W", "–"],
             ], highlight=(1,)),
-            TIMES[10], kicker="Results", notes=(
+            next(t), notes=(
                 f"On {v('test_steps')} test steps the model is within {v('now_package_mae')} W on package and "
                 f"{v('now_dram_mae')} W on DRAM, and {v('now_package_energy')} % on package energy over a run. That "
                 f"is {v('improvement_package')} times better than CPU time alone.\n\nThe Hotel Reservation app, a "
-                "multi-tier application we never trained on, was scored blind, once."))
+                "multi-tier application we never trained on, was scored blind, once.\n\nIf asked why energy beats "
+                "MAE: step errors go both ways and cancel. Why DRAM's percent is high: "
+                f"{v('now_dram_mape')} % of a small number. Per workload, package: CPU {v('job_cpu_bound_package_mae')}, "
+                f"memory {v('job_memory_bound_package_mae')}, I/O {v('job_io_bound_package_mae')}, SQLite "
+                f"{v('job_sqlite_app_package_mae')}, image app {v('job_image_app_package_mae')}, mixed "
+                f"{v('job_mixed_package_mae')} W. Per machine: sut-01 {v('node_sut_01_package_mae')}, sut-02 "
+                f"{v('node_sut_02_package_mae')} W."))
 
-    # 12 --------------------------------------------------------------- lessons
-    d.slide("What we would tell the next team",
+    # ---------------------------------------------------------------- learnings
+    d.slide("Learnings",
             '<div class="grid g2 mt-m">'
-            + "".join(f'<div class="card card-accent"><h4>{esc(t)}</h4><p class="dim">{esc(x)}</p></div>' for t, x in [
+            + "".join(f'<div class="card card-accent"><h4>{esc(a)}</h4><p class="dim">{esc(b)}</p></div>' for a, b in [
                 ("Check the labels before the model", "Our biggest error was in the ground truth, not the regression"),
-                ("Keep blind data blind", "A registry with roles; locked data scored only at milestones"),
-                ("Measure on the machine you predict", "Models do not transfer; calibration data does"),
-                ("Make every step one command", "A lab run, a retrain, this deck")])
-            + f'</div><p class="lede mt-l">Next: new hardware on {esc(v("date_new_hardware"))}, competition, report on '
-            f'{esc(v("date_report"))}</p>',
-            TIMES[11], kicker="Lessons", notes=(
-                "Four lessons, each paid for with a pitfall.\n\nAnd what comes next: the slot on new hardware, the "
-                "competition, and the report."))
+                ("Keep test data untouched", "Every job has a role; blind data is scored once"),
+                ("Measure on the machine you predict", "Models do not transfer; a little calibration data does"),
+                ("Automate every step", "A lab run, a retrain and this deck are one command each")])
+            + f'</div><p class="lede mt-l">Next: new hardware on {esc(v("date_new_hardware"))}, the competition, the '
+            f'report on {esc(v("date_report"))}</p>',
+            next(t), notes=(
+                "Four learnings, each paid for with a pitfall.\n\nAnd what comes next: the slot on new hardware, the "
+                f"competition, and the report.\n\nFor us: {v('unit_tests')} unit tests; make models reproduces every "
+                "coefficient file byte for byte; make slides builds this deck from the repository."))
 
-    # 13 --------------------------------------------------------------- questions
-    d.slide("Thank you. Questions?", f'<p class="lede mt-m">{esc(REPO)}</p>', TIMES[12], cover=True, kicker="Q & A")
-
-    backup(d, f)
-    return d
-
-
-def backup(d, f):
-    v = f.__getitem__
-
-    def two(q, title, left, right):
-        d.slide(title, '<div class="grid g2 mt-m">' + f"<div>{points(left, small=True)}</div>"
-                + f"<div>{points(right, small=True)}</div></div>", question=q, kicker="Backup")
-
-    def one(q, title, items):
-        d.slide(title, points(items, small=True), question=q, kicker="Backup")
-
-    def tab(q, title, lead, rows):
-        d.slide(title, f'<p class="lead">{esc(lead)}</p>' + table(rows), question=q, kicker="Backup")
-
-    tab("Why a linear model and not a neural network?", "Why linear regression",
-        "Few inputs, each with a physical meaning; it extrapolates to loads it has not seen",
-        [["Input", "Package (W per unit)", "DRAM (W per unit)"],
-         ["Intercept", v("coef_package_intercept"), v("coef_dram_intercept")],
-         ["CPU share", v("coef_package_ratio"), "–"],
-         ["Awake", v("coef_package_awake"), v("coef_dram_awake")],
-         ["Cache misses (GB/s)", v("coef_package_miss_gbps"), v("coef_dram_miss_gbps")],
-         ["Disk busy (idle CPU) / disk busy", v("coef_package_disk_idle"), v("coef_dram_disk_busy")],
-         ["Awake scale", v("coef_package_awake_scale"), v("coef_dram_awake_scale")]])
-
-    tab("Which counters does it read, and does a VM see them?", "Inputs and where they come from",
-        "All from node-exporter in the VM; hardware counters need a virtual PMU (confirmed by the course)",
-        [["Input", "Metric", "In a VM"],
-         ["CPU share, awake", "node_cpu_seconds_total", "yes"],
-         ["Cache misses", "node_perf_cache_misses_total", "with vPMU"],
-         ["Disk busy time", "node_disk_io_time_seconds_total", "yes (own disk)"],
-         ["Tuning profile", "node_perf_cpucycles_total / ref", "with vPMU"],
-         ["Per-pod CPU", "container_cpu_usage_seconds_total", "yes"]])
-
-    two("What is your ground truth, and why not Kepler?", "Ground truth: RAPL",
-        ["!RAPL energy counters", "Read by node-exporter on the bare-metal SUTs",
-         "Package and DRAM, the zones these CPUs have", "The course scorer's zones are the same"],
-        ["!Kepler compared",
-         f"Lab default: repeats at {v('kepler_before_repeat')} % of steps, {v('kepler_before_mae')} W off",
-         f"Staleness {v('kepler_stale_ours_s')} s: {v('kepler_after_repeat')} %, {v('kepler_after_mae')} W off",
-         "Wall power exists only for another server"])
-
-    one("How exact is RAPL itself?", "RAPL as the reference", [
-        "We treat RAPL as truth, as the course scorer does",
-        "We did not validate it against wall power: the SUTs have no wall meter",
-        "Our error is error against RAPL, not against the socket"])
-
-    two("How do you split power across pods?", "Per-pod split (Yorick)",
-        ["!Rule", "Each pod gets its CPU share of the zone's active watts",
-         "Denominator: node busy time or summed pod time, whichever is larger",
-         "Never more than the node's active watts"],
-        ["!Against Kepler's per-pod numbers",
-         f"Package {v('pod_pkg_mae')} W (before {v('pod_pkg_mae_before')})",
-         f"DRAM {v('pod_dram_mae')} W (before {v('pod_dram_mae_before')})",
-         f"Energy {v('pod_pkg_energy')} % package", "No independent per-pod truth exists"])
-
-    two("How do you avoid tuning on your test data?", "Train, test, locked",
-        ["!snapshots/index.csv", f"Train: {v('steps_train')} steps", f"Test: {v('steps_test')} steps",
-         f"Locked: {v('steps_locked')} steps, scored at milestones only"],
-        ["!Held-out checks", "Every fit prints its error with each workload left out",
-         "Blind workloads (image app, Hotel) scored once",
-         "Every model version in this deck is replayed on the same test set"])
-
-    tab("How good is it per workload?", "Error per workload",
-        "Test rounds, default tuning; MAE against RAPL, energy over each run",
-        [["Workload", "Package", "DRAM", "Energy (package)"]] +
-        [[name, f"{v(f'job_{key}_package_mae')} W", f"{v(f'job_{key}_dram_mae')} W",
-          f"{v(f'job_{key}_package_energy')} %"]
-         for name, key in (("CPU-bound", "cpu_bound"), ("Memory-bound", "memory_bound"), ("I/O-bound", "io_bound"),
-                           ("SQLite app", "sqlite_app"), ("Image app", "image_app"), ("Mixed", "mixed"))])
-
-    one("Why is the energy error so much smaller than the MAE?", "Energy error vs MAE", [
-        f"MAE: {v('now_package_mae')} W package per step",
-        f"Energy over a run: {v('now_package_energy')} % package, {v('now_dram_energy')} % DRAM",
-        "Step errors go both ways and cancel; the model is not biased",
-        "For carbon accounting the energy is what counts"])
-
-    one("Why is DRAM's relative error so high?", "DRAM in percent", [
-        f"DRAM MAE {v('now_dram_mae')} W, that is {v('now_dram_mape')} % of a small number",
-        f"Package MAE {v('now_package_mae')} W is {v('now_package_mape')} %",
-        f"DRAM energy: sut-01 {v('node_sut_01_dram_energy')} %, sut-02 {v('node_sut_02_dram_energy')} %",
-        "A VM cannot tell the two machines apart"])
-
-    tab("Do the two lab machines differ?", "Error per machine", "Same model, both SUTs",
-        [["Machine", "Package", "DRAM", "DRAM energy"]] +
-        [[n, f"{v(f'node_{k}_package_mae')} W", f"{v(f'node_{k}_dram_mae')} W", f"{v(f'node_{k}_dram_energy')} %"]
-         for n, k in (("sut-01", "sut_01"), ("sut-02", "sut_02"))])
-
-    two("How exactly is the tuning profile detected?", "Profile detection",
-        ["!Rule (powermodel.Profile)", f"Mean cycles per reference cycle over {v('detect_window_s')} s",
-         f"Only steps with ≥ {v('detect_new_minload')} % CPU count",
-         f"Below {v('detect_new_threshold')}: clean-room, else default", "Keeps its answer through idle"],
-        ["!Measured", f"Default {v('cycles_default')}, clean-room {v('cycles_cleanroom')} (median)",
-         f"Right on {v('detect_new_acc')} % of {v('detect_steps')} steps",
-         f"Single steps reach {v('cycles_default_low')} on default: the window matters"])
-
-    one("What if the tuning changes during a run?", "A tuning change", [
-        f"The window covers the last {v('detect_window_s')} s of loaded steps",
-        "After a change, the new profile wins once it holds the majority of the window",
-        "Idle steps do not count, so idle cannot flip the profile",
-        "Never seen in the lab: tuning is set per booking"])
-
-    tab("Does it work at other sampling rates?", "Sampling rates",
-        "Same coefficients, inputs averaged over the step; against RAPL over the same window",
-        [["Step", "Package", "DRAM", "Energy (package)"]] +
-        [[f"{v(k)} s", f"{v(k.replace('_step', '_pkg'))} W", f"{v(k.replace('_step', '_dram'))} W",
-          f"{v(k.replace('_step', '_pkg') + '_energy')} %"] for k in sampling_steps(f)])
-
-    one("How fast is one prediction?", "Latency", [
-        f"Requirement: below {v('req_latency_ms')} ms",
-        f"Fetch the inputs and predict one step: {v('latency_median_ms')} ms median, {v('latency_max_ms')} ms worst",
-        "Measured on a laptop against a served snapshot; most of it is the Prometheus queries",
-        f"Training: {v('train_seconds')} s per coefficient file, {v('train_reproduces')} "
-        f"(limit {v('req_training_h')} h)"])
-
-    two("What happens on hardware you have never seen?", "Unknown hardware",
-        ["!Selection", "--cpu-model and --machine-type pick the file from hardware.json",
-         f"{v('hardware_entries')} machines registered: the lab SUTs and the laptop",
-         "Unknown: fallback model and a warning in the log"],
-        ["!Laptop (i5-13500H)", f"Xeon model: {v('laptop_xeon_mae')} W, energy {v('laptop_xeon_energy')} %",
-         f"Own data: {v('laptop_own_mae')} W, energy {v('laptop_own_energy')} %",
-         "!Server (i7-8700, Yorick)",
-         f"Xeon model: {v('zeus_xeon_package_mae')} W, energy {v('zeus_xeon_energy')} %",
-         f"Fallback: {v('zeus_fallback_package_mae')} W"])
-
-    tab("How much data does new hardware need?", "Calibration data",
-        "The other tuning stands in for new hardware; first minutes of every training job; package MAE",
-        [["Per job", "Clean-room target", "Default target"],
-         ["None (other model)", f"{v('cal_cr_none_pkg')} W", f"{v('cal_def_none_pkg')} W"],
-         *[[f"Refit on {v(f'cal_minutes_{m}')} min", f"{v(f'cal_cr_{m}_refit_pkg')} W",
-            f"{v(f'cal_def_{m}_refit_pkg')} W"] for m in calibration_minutes(f)],
-         ["Refit, all data", f"{v('cal_cr_all_refit_pkg')} W", f"{v('cal_def_all_refit_pkg')} W"]])
-
-    one("Does it work on hybrid CPUs?", "Hybrid CPU: the laptop", [
-        "i5-13500H: performance and efficiency cores, no DRAM domain in RAPL",
-        f"Package only: {v('laptop_own_mae')} W on its test round",
-        "Cache misses barely matter there; the awake term carries the model",
-        "Memory-heavy load is its weak spot"])
-
-    one("How did the blind test go?", "Blind test: Hotel Reservation", [
-        "Multi-tier microservice app, never trained on, scored once",
-        f"Package {v('hotel_package_mae')} W, energy {v('hotel_package_energy')} %",
-        f"DRAM {v('hotel_dram_mae')} W, energy {v('hotel_dram_energy')} %",
-        f"{v('hotel_steps')} steps"])
-
-    one("Can we reproduce your numbers?", "Reproducing", [
-        f"make setup, then make models: every coefficient file, {v('train_reproduces')}",
-        "make eval: the test numbers in this deck",
-        "make slides: this deck, every number computed from the repository",
-        f"{v('unit_tests')} unit tests"])
-
-    one("What would you do with more time?", "With more time", [
-        "More hardware, more than one CPU vendor",
-        "Per-core load spread as an input for DRAM",
-        "CI that runs the tests and checks the coefficient files",
-        "A workload set that calibrates new hardware in under an hour"])
+    # ---------------------------------------------------------------- questions
+    d.slide("Thank you. Questions?", f'<p class="lede mt-m">{esc(REPO)}</p>', next(t), cover=True)
     return d
 
 
@@ -560,7 +500,7 @@ def main():
     with open(a.out, "w") as fh:
         fh.write(d.html())
     total = sum(d.main)
-    print(f"wrote {a.out}: {len(d.main)} main slides ({total // 60} min {total % 60} s), {len(d.backup)} backup slides")
+    print(f"wrote {a.out}: {len(d.main)} slides ({total // 60} min {total % 60} s)")
 
 
 if __name__ == "__main__":
