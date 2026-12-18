@@ -1,5 +1,4 @@
-"""The deck's numbers stay sourced and current. Uses the stored lab facts; builds a draft deck
-(plain layouts), since the TUM master is not in the repository."""
+"""The deck's numbers stay sourced and current. Uses the stored lab facts (no lab run)."""
 import os
 import sys
 import tempfile
@@ -33,13 +32,13 @@ class PresentationTests(unittest.TestCase):
         self.assertEqual(facts.lab_inputs(), facts.stored().get("lab_inputs"),
                          "an input of the lab facts changed: run make slides and commit presentation/facts.json")
 
-    def test_every_number_on_the_draft_deck_is_sourced(self):
+    def test_every_number_on_the_deck_is_sourced(self):
         f = facts.load()
         with tempfile.TemporaryDirectory() as tmp:
-            out = os.path.join(tmp, "draft.pptx")
-            build.build(f, None, out).prs.save(out)
+            out = os.path.join(tmp, "index.html")
+            with open(out, "w") as fh:
+                fh.write(build.build(f).html())
             self.assertEqual(check.check(out, f), [])
-
 
 if __name__ == "__main__":
     unittest.main()

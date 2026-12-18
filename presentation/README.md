@@ -1,25 +1,24 @@
 # Presentation (12 Jan)
 
-`make slides` builds `presentation/presentation.pptx`: 13 slides for a
+`make slides` builds `presentation/html/index.html`: 13 slides for a
 12-minute talk, then 20 backup slides, one per question we expect. Every
 number on it is computed from this repository when it is built.
 
 ```sh
-make setup                                            # once: adds python-pptx
-make slides TEMPLATE=~/Downloads/TUM_Praesentation.pptx
-make slides-check                                     # every number with its source
+make slides          # then open presentation/html/index.html in a browser
+make slides-check    # every number with its source
 ```
 
-## The TUM master
+In the browser: ← → navigate, **S** opens the presenter window (current and
+next slide, speaker notes, timer), **F** fullscreen, **O** overview, **T**
+cycles themes (`tum` first: TUM blues). It needs no network; the charts are
+inline SVG, and only the web fonts fall back to the system's without it.
 
-The official master (`TUM_Praesentation_p_v1`) is on myTUM (corporate
-design) behind the login, and this repository is public, so it is not
-committed. Pass it with `TEMPLATE=`, or copy it to
-`presentation/template.pptx`; both that and the built deck are in
-`.gitignore`. The build uses its layouts as they are (Start, Inhalt,
-Inhalt + Text, zwei Inhalte, Kapiteltrenner), Arial and the TUM colours.
-`presentation/build.py --draft` builds without it, with plain layouts; the
-unit test does that.
+The deck is built on the presenter-mode-reveal template of the html-ppt skill
+(github.com/lewislulu/html-ppt-skill, MIT, `html/assets/LICENSE-html-ppt`);
+its runtime, base CSS and themes are copied to `html/assets/`, our styles are
+in `html/style.css`, and `html/assets/themes/tum.css` is its corporate-clean
+theme with the TUM corporate-design colours.
 
 ## Where the numbers come from
 
@@ -35,9 +34,9 @@ Lab facts are recomputed whenever an input changes: a coefficient file,
 `snapshots/index.csv`, a snapshot's truth or windows, the model or scoring
 code, or the git history of the default coefficient file. The headline chart
 replays **every** committed version of that file
-(`git show <commit>:python/coef*.json`) on today's test set, so the
-model's history is one consistent curve. The first version read the CPU
-clock, which a VM cannot; `facts.py` supplies that input for the replay only.
+(`git show <commit>:python/coef*.json`) on today's test set, so the model's
+history is one consistent curve. The first version read the CPU clock, which
+a VM cannot; `facts.py` supplies that input for the replay only.
 
 Some facts are read from committed result tables rather than recomputed:
 the per-pod split (Yorick, `python/README.md`), the sampling rates
@@ -46,13 +45,14 @@ Their source line says so.
 
 ## What `make slides-check` proves
 
-- `build.py` has no digit in any slide string (names such as `sut-01`,
-  `FR3` or a commit hash aside), so no number is typed by hand;
+- `build.py` has no digit in any slide string (markup and names such as
+  `sut-01`, `FR3` or a commit hash aside), so no number is typed by hand;
 - every number in the deck's text, tables, chart labels and speaker notes is
-  the text of a fact, and every chart value is a fact's value;
+  the text of a fact, and every chart value (`data-value`) is a fact's value;
+  charts have value labels and no axis numbers, so nothing is unsourced;
 - `facts.json` is current for the repository as it is;
-- the speaker-note timings of the main part sum to 11–13 minutes, with at
-  most 13 slides, and the 20 expected questions have one backup slide each.
+- the main part's `data-seconds` sum to 11–13 minutes on at most 13 slides,
+  and the 20 expected questions have one backup slide each.
 
-`python -m unittest discover -s presentation` runs the same check on a draft
-deck (part of `make test`).
+`python -m unittest discover -s presentation` runs the same check on a fresh
+build (part of `make test`).

@@ -16,17 +16,15 @@ DEPLOY ?=
 # serve / predict / score
 SNAPSHOT ?= lab-1201-kepler10
 NODE ?= sut-02
-# slides: the TUM master (myTUM, corporate design); default presentation/template.pptx
-TEMPLATE ?=
 
 .PHONY: help setup test models eval lab-run serve predict score slides slides-check
 
 help:  ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
 
-setup:  ## create .venv with numpy, scikit-learn and python-pptx (once per clone)
+setup:  ## create .venv with numpy and scikit-learn (once per clone)
 	uv venv --python 3.13 .venv
-	uv pip install --python .venv numpy scikit-learn python-pptx
+	uv pip install --python .venv numpy scikit-learn
 
 test:  ## run all unit tests
 	$(PY) -m unittest discover -s python -q
@@ -67,8 +65,8 @@ predict:  ## offline predictions for SNAPSHOT on NODE (needs `make serve`), pick
 score:  ## score predictions.csv against SNAPSHOT's truth.csv
 	$(PY) tools/score.py predictions.csv --truth snapshots/$(SNAPSHOT)/truth.csv
 
-slides:  ## build presentation/presentation.pptx on the TUM master; every number computed from the repo
-	$(PY) presentation/build.py $(if $(TEMPLATE),--template "$(TEMPLATE)")
+slides:  ## build presentation/html/index.html (open it in a browser); every number computed from the repo
+	$(PY) presentation/build.py
 
 slides-check:  ## every number on the deck has a source, the talk fits 11-13 min, 20 backup questions
 	$(PY) presentation/check.py --list

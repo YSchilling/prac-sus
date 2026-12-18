@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check the deck: every number has a source, and the talk fits its slot. make slides-check.
 
-    .venv/bin/python presentation/check.py [presentation/presentation.pptx] [--list]
+    .venv/bin/python presentation/check.py [presentation/html/index.html] [--list]
 
 Fails if
 - build.py types a number into slide text (any digit in a string literal of build() or backup(),
@@ -10,7 +10,7 @@ Fails if
   that is not a fact's value;
 - presentation/facts.json is stale: an input of the lab facts changed since it was computed
   (make slides recomputes it);
-- the main part is not 11-13 minutes by its speaker-note timings, or has more than 13 slides;
+- the main part is not 11-13 minutes by its slides' data-seconds, or has more than 13 slides;
 - the expected questions and the backup slides do not match one to one (20 of each).
 --list prints every number on every slide with the fact and source behind it.
 """
@@ -20,8 +20,7 @@ import os
 import re
 import subprocess
 import sys
-
-from pptx import Presentation
+from html.parser import HTMLParser
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -30,8 +29,7 @@ import facts as factsmod  # noqa: E402
 NUMBER = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
 # Names that contain digits but are not numbers.
 IDENTIFIERS = [r"\bsut-0\d\b", r"\bN?FR\d\b", r"\bXeon Silver \d+\b", r"\bi\d-\d+[A-Z]*\b", r"\b[0-9a-f]{7}\b"]
-TIMING = re.compile(r"^⏱ (\d+) s$", re.M)
-BACKUP = re.compile(r"^Backup for: (.+)$", re.M)
+TAG = re.compile(r"<[^>]*>")
 NOT_TEXT_KWARGS = {"number_format"}
 MAIN_SECONDS = (11 * 60, 13 * 60)
 MAIN_SLIDES = 13
@@ -65,34 +63,43 @@ def typed_numbers(path=os.path.join(HERE, "build.py")):
             if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in skip:
                 if node.value == doc or re.fullmatch(r"[a-z][a-z0-9_]*", node.value):
                     continue  # a docstring, or a fact key such as v0_label: never shown
-                text, _ = strip_identifiers(node.value)
+                text, _ = strip_identifiers(TAG.sub(" ", node.value))  # markup such as class="g2" is not text
                 if re.search(r"\d", text):
                     found.append((node.lineno, node.value))
     return found
 
 
-def deck_text(prs):
-    """[(slide number, where, text)] for every text the audience or the speaker sees, and chart values."""
-    out, values = [], []
-    for i, s in enumerate(prs.slides, 1):
-        for shape in s.shapes:
-            if shape.name == "slide-number":
-                continue
-            if shape.has_text_frame:
-                out.append((i, "text", shape.text_frame.text))
-            if shape.has_table:
-                for row in shape.table.rows:
-                    for cell in row.cells:
-                        out.append((i, "table", cell.text))
-            if shape.has_chart:
-                for plot in shape.chart.plots:
-                    out.append((i, "chart", " | ".join(str(c) for c in plot.categories)))
-                    for ser in plot.series:
-                        out.append((i, "chart", ser.name))
-                        values += [(i, ser.name, v) for v in ser.values]
-        notes = s.notes_slide.notes_text_frame.text if s.has_notes_slide else ""
-        out.append((i, "notes", TIMING.sub("", BACKUP.sub("", notes))))
-    return out, values
+class Slides(HTMLParser):
+    """Per <section class="slide">: its visible text and notes, data-seconds, data-question, chart values."""
+
+    def __init__(self):
+        super().__init__()
+        self.slides = []
+        self.skip = 0
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "section" and "slide" in (a.get("class") or "").split():
+            self.slides.append({"seconds": a.get("data-seconds"), "question": a.get("data-question"),
+                                "text": [], "values": []})
+        elif tag in ("script", "style"):
+            self.skip += 1
+        if self.slides and "data-value" in a:
+            self.slides[-1]["values"].append(float(a["data-value"]))
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "style"):
+            self.skip -= 1
+
+    def handle_data(self, data):
+        if self.slides and not self.skip and data.strip():
+            self.slides[-1]["text"].append(data.strip())
+
+
+def deck_text(path):
+    p = Slides()
+    p.feed(open(path, encoding="utf-8").read())
+    return p.slides
 
 
 def check(deck, f, listing=False):
@@ -106,33 +113,31 @@ def check(deck, f, listing=False):
     for key, item in f.items.items():
         for t in NUMBER.findall(strip_identifiers(item["text"])[0]):
             tokens.setdefault(t, []).append(key)
-    prs = Presentation(deck)
-    texts, values = deck_text(prs)
+    slides = deck_text(deck)
     rows, hashes = [], set()
-    for slide, where, text in texts:
-        plain, hs = strip_identifiers(text)
-        hashes.update(hs)
-        for t in NUMBER.findall(plain):
-            keys = tokens.get(t)
-            rows.append((slide, where, t, keys))
-            if not keys:
-                problems.append(f"slide {slide} ({where}): {t} has no source in facts: {text[:80]!r}")
+    for i, sl in enumerate(slides, 1):
+        for text in sl["text"]:
+            plain, hs = strip_identifiers(text)
+            hashes.update(hs)
+            for t in NUMBER.findall(plain):
+                keys = tokens.get(t)
+                rows.append((i, "text", t, keys))
+                if not keys:
+                    problems.append(f"slide {i}: {t} has no source in facts: {text[:80]!r}")
     fact_values = [it["value"] for it in f.items.values() if isinstance(it["value"], (int, float))]
-    for slide, series, value in values:
+    values = [(i, x) for i, sl in enumerate(slides, 1) for x in sl["values"]]
+    for i, value in values:
         if not any(abs(value - x) <= 1e-9 * max(1.0, abs(x)) for x in fact_values):
-            problems.append(f"slide {slide} chart {series!r}: value {value} is not a fact")
+            problems.append(f"slide {i} chart: value {value} is not a fact")
     for h in sorted(hashes):
         if subprocess.run(["git", "cat-file", "-e", h + "^{commit}"], cwd=factsmod.ROOT, capture_output=True).returncode:
             problems.append(f"commit {h} on a slide does not exist")
 
-    timings, questions = [], []
-    for s in prs.slides:
-        notes = s.notes_slide.notes_text_frame.text if s.has_notes_slide else ""
-        timings += [int(t) for t in TIMING.findall(notes)]
-        questions += BACKUP.findall(notes)
+    timings = [int(sl["seconds"]) for sl in slides if sl["seconds"]]
+    questions = [sl["question"] for sl in slides if sl["question"]]
     total = sum(timings)
     if not MAIN_SECONDS[0] <= total <= MAIN_SECONDS[1]:
-        problems.append(f"main part takes {total} s by its notes, outside {MAIN_SECONDS[0]}-{MAIN_SECONDS[1]} s")
+        problems.append(f"main part takes {total} s by its slides, outside {MAIN_SECONDS[0]}-{MAIN_SECONDS[1]} s")
     if len(timings) > MAIN_SLIDES:
         problems.append(f"{len(timings)} main slides, more than {MAIN_SLIDES}")
     if len(questions) != QUESTIONS or len(set(questions)) != QUESTIONS:
@@ -143,7 +148,7 @@ def check(deck, f, listing=False):
             src = f.items[keys[0]]["source"] if keys else "NO SOURCE"
             print(f"slide {slide:>2} {where:<6} {t:>8}  {(keys or ['-'])[0]:<28} {src}")
     sourced = sum(1 for *_, k in rows if k)
-    print(f"{deck}: {len(rows)} numbers on {len(prs.slides)} slides, {sourced} sourced, {len(rows) - sourced} unsourced; "
+    print(f"{deck}: {len(rows)} numbers on {len(slides)} slides, {sourced} sourced, {len(rows) - sourced} unsourced; "
           f"{len(values)} chart values; main part {len(timings)} slides, {total // 60} min {total % 60} s; "
           f"{len(set(questions))} backup questions")
     return problems
@@ -151,7 +156,7 @@ def check(deck, f, listing=False):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("deck", nargs="?", default=os.path.join(HERE, "presentation.pptx"))
+    ap.add_argument("deck", nargs="?", default=os.path.join(HERE, "html", "index.html"))
     ap.add_argument("--list", action="store_true", help="print every number with its fact and source")
     a = ap.parse_args()
     if not os.path.exists(a.deck):
