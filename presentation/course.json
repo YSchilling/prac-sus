@@ -1,0 +1,12 @@
+{
+  "source": "01_Kickoff.pdf (course kickoff, 13 Oct 2026): non-functional requirements and timeline; facts.py checks these against the PDF when ../01_Kickoff.pdf exists",
+  "pdf": "../01_Kickoff.pdf",
+  "req_latency_ms": {"value": 100, "pdf_text": "Model inference <100ms latency"},
+  "req_training_h": {"value": 4, "pdf_text": "training completion <4 hours"},
+  "req_sampling_lo": {"value": 1, "pdf_text": "sampling rates between 1s-60s"},
+  "req_sampling_hi": {"value": 60, "pdf_text": "sampling rates between 1s-60s"},
+  "date_presentation": {"value": "12 Jan", "pdf_text": "12th January"},
+  "date_report": {"value": "2 Feb", "pdf_text": "2nd February"},
+  "date_new_hardware": {"value": "5 Jan", "source": "Meeting 4 (15 Dec): one 4-hour slot on other hardware"},
+  "new_hardware_hours": {"value": 4, "source": "Meeting 4 (15 Dec): one 4-hour slot on other hardware"}
+}

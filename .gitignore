@@ -10,3 +10,8 @@ snapshots/*/tsdb/chunks_head/
 
 # tools/prom.sh output when python/labdata.py serves a snapshot
 snapshots/*/.prom.log
+
+# The TUM master and the deck built on it stay local: the repository is public.
+presentation/template.pptx
+presentation/presentation.pptx
+presentation/*.pdf
