@@ -262,13 +262,13 @@
   },
   "latency_max_ms": {
    "source": "presentation/facts.py latency(): fetch + predict per step on a served snapshot, this laptop",
-   "text": "15",
-   "value": 15.46300802147016
+   "text": "16",
+   "value": 15.647858032025397
   },
   "latency_median_ms": {
    "source": "presentation/facts.py latency(): fetch + predict per step on a served snapshot, this laptop",
-   "text": "15",
-   "value": 14.744848012924194
+   "text": "13",
+   "value": 13.319692021468654
   },
   "node_sut_01_dram_energy": {
    "source": "python/coef-auto.json on node=sut-01,sut-02 role=test perf=yes tuning=default against RAPL (tools/lab_eval.py)",
@@ -363,7 +363,7 @@
   "train_seconds": {
    "source": "python/train.py for coef-perf.json as in make models, timed on this laptop",
    "text": "6",
-   "value": 6.006867546995636
+   "value": 6.144522257032804
   },
   "tuning_full_cleanroom": {
    "source": "truth-rapl.csv, cpu-bound phase level100, node=sut-01,sut-02 perf=yes (median)",
@@ -654,7 +654,37 @@
    "source": "git show b6fb380:python/coef-perf.json, replayed with tools/lab_eval.py on node=sut-01,sut-02 role=test perf=yes tuning=default against RAPL",
    "text": "1.83",
    "value": 1.8338752329347738
+  },
+  "zeus_fallback_dram_mae": {
+   "source": "python/coef-portable-disk.json on zeus-1215 (i7-8700, role test) against RAPL",
+   "text": "4.23",
+   "value": 4.2312032637364965
+  },
+  "zeus_fallback_energy": {
+   "source": "python/coef-portable-disk.json on zeus-1215 (i7-8700, role test) against RAPL",
+   "text": "+42",
+   "value": 41.94521162435967
+  },
+  "zeus_fallback_package_mae": {
+   "source": "python/coef-portable-disk.json on zeus-1215 (i7-8700, role test) against RAPL",
+   "text": "12.13",
+   "value": 12.125413348964477
+  },
+  "zeus_xeon_dram_mae": {
+   "source": "python/coef-perf.json on zeus-1215 (i7-8700, role test) against RAPL",
+   "text": "6.14",
+   "value": 6.138853411446746
+  },
+  "zeus_xeon_energy": {
+   "source": "python/coef-perf.json on zeus-1215 (i7-8700, role test) against RAPL",
+   "text": "+62",
+   "value": 62.28421109210628
+  },
+  "zeus_xeon_package_mae": {
+   "source": "python/coef-perf.json on zeus-1215 (i7-8700, role test) against RAPL",
+   "text": "17.46",
+   "value": 17.46139857101731
   }
  },
- "lab_inputs": "5eff7ba4084716edc39db727bca8930e713defccfe0c59c124d337986eced420"
+ "lab_inputs": "6b63fe16e433fd46e57656a64da3cb54b639a5893dd779abde376970c183ded4"
 }

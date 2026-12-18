@@ -102,8 +102,7 @@ def lineage():
 
 
 def data_facts(f):
-    units = labdata.units()
-    lab = [u for u in units if u["node"].startswith("sut-") and u["role"] != "course"]
+    lab = [u for u in labdata.units(LAB) if u["role"] != "course"]
     snaps = {u["snapshot"] for u in lab}
     src = "snapshots/index.csv, logs/runs.log job windows"
     f.add("lab_snapshots", len(snaps), src, "{}")
@@ -398,7 +397,8 @@ def lab(f, log=print):
     lab_perf = [u for u in labdata.units(f"{LAB} perf=yes") if u["role"] != "locked"]
     cr_test = labdata.units(f"{LAB} role=test perf=yes tuning=clean-room")
     laptop = labdata.units("node=power-kind-worker role=test")
-    snaps = {u["snapshot"] for u in test + lab_perf + cr_test + laptop}
+    zeus = labdata.units("node=sut-zeus role=test")
+    snaps = {u["snapshot"] for u in test + lab_perf + cr_test + laptop + zeus}
     log(f"serving {len(snaps)} snapshots")
     with labdata.serve(sorted(snaps)) as urls:
         # 1. Every version of the model, replayed on today's test set.
@@ -487,6 +487,14 @@ def lab(f, log=print):
             src = f"python/{n}.json on laptop-1215-test against RAPL"
             f.add(f"laptop_{k}_mae", res_l[n]["package"][1], src)
             f.add(f"laptop_{k}_energy", res_l[n]["package"][4], src, "{:+.0f}" if k != "own" else "{:+.1f}")
+        # Yorick's server outside the lab (i7-8700), test data only: how far our models are off there.
+        res_z, _ = score_units(zeus, urls, {n: lap[n] for n in ("coef-perf", "coef-portable-disk")})
+        for n, k in (("coef-perf", "xeon"), ("coef-portable-disk", "fallback")):
+            src = f"python/{n}.json on zeus-1215 (i7-8700, role test) against RAPL"
+            for zone in ("package", "dram"):
+                if zone in res_z[n]:
+                    f.add(f"zeus_{k}_{zone}_mae", res_z[n][zone][1], src)
+            f.add(f"zeus_{k}_energy", res_z[n]["package"][4], src, "{:+.0f}")
         mins = sum(u["end"] - u["start"] for u in labdata.units("node=power-kind-worker role=train")) / 60
         f.add("laptop_train_min", mins, "snapshots/laptop-1215-train job windows", "{:.0f}")
         # 6. Online: one step as the DaemonSet runs it.

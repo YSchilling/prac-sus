@@ -447,17 +447,21 @@ def build(f, template=None, out=OUT):
     # 10 --------------------------------------------------------------- pitfall 5
     s = d.slide("lead", "⑤ A model does not travel", TIMES[9], notes=(
         f"On {v('date_new_hardware')} we get {v('new_hardware_hours')} hours on hardware we have never seen, so we "
-        f"rehearsed on a laptop. Our Xeon model is off by {v('laptop_xeon_mae')} W there; scaling or shifting it does "
-        f"not help either, because the shape of the curve differs. {v('laptop_train_min')} minutes of the laptop's own "
+        f"tried two machines of our own: Yorick's home server with an i7-8700 and a laptop. Our Xeon model is off by "
+        f"{v('zeus_xeon_package_mae')} W on the server and {v('laptop_xeon_mae')} W on the laptop; scaling or shifting "
+        f"it does not help either, because the shape of the curve differs. {v('laptop_train_min')} minutes of the laptop's own "
         f"data, through the same pipeline, give {v('laptop_own_mae')} W. A second test on the lab data says "
         f"{v('cal_minutes_10')} minutes per workload come close to all the data: {v('cal_def_10_refit_pkg')} W against "
         f"{v('cal_def_all_refit_pkg')} W."))
     d.bullets(d.ph(s, "lead"), [
-        f"!Laptop test round, package MAE: our Xeon model vs {v('laptop_train_min')} min of its own data",
+        f"!Package MAE on two machines outside the lab; only the laptop has {v('laptop_train_min')} min of its own data",
     ], size=16)
     geo = d.drop(s, "body")
-    d.chart(s, geo, XL_CHART_TYPE.BAR_CLUSTERED, ["Own data", "Fallback model", "Xeon model"],
-            [("Package MAE (W)", ["laptop_own_mae", "laptop_fallback_mae", "laptop_xeon_mae"])],
+    d.chart(s, geo, XL_CHART_TYPE.BAR_CLUSTERED,
+            ["Laptop: own data", "Laptop: fallback", "Laptop: Xeon model", "i7-8700 server: fallback",
+             "i7-8700 server: Xeon model"],
+            [("Package MAE (W)", ["laptop_own_mae", "laptop_fallback_mae", "laptop_xeon_mae",
+                                  "zeus_fallback_package_mae", "zeus_xeon_package_mae"])],
             [BLUE], legend=False, axis_title="MAE (W)")
 
     # 11 --------------------------------------------------------------- where we stand
@@ -642,10 +646,13 @@ def backup(d, f):
          "--cpu-model and --machine-type pick the file from hardware.json",
          f"{v('hardware_entries')} machines registered: the lab SUTs and the laptop",
          "Unknown: fallback model and a warning in the log"],
-        ["!On the laptop",
+        ["!Laptop (i5-13500H)",
          f"Xeon model: {v('laptop_xeon_mae')} W, energy {v('laptop_xeon_energy')} %",
          f"Fallback: {v('laptop_fallback_mae')} W",
-         f"Own data: {v('laptop_own_mae')} W, energy {v('laptop_own_energy')} %"])
+         f"Own data: {v('laptop_own_mae')} W, energy {v('laptop_own_energy')} %",
+         "!Server (i7-8700, Yorick)",
+         f"Xeon model: {v('zeus_xeon_package_mae')} W, energy {v('zeus_xeon_energy')} %",
+         f"Fallback: {v('zeus_fallback_package_mae')} W"])
 
     table("How much data does new hardware need?", "Calibration data",
           "The other tuning stands in for new hardware; first minutes of every training job; package MAE",
