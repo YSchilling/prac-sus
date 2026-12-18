@@ -16,28 +16,31 @@ DEPLOY ?=
 # serve / predict / score
 SNAPSHOT ?= lab-1201-kepler10
 NODE ?= sut-02
+# slides: the TUM master (myTUM, corporate design); default presentation/template.pptx
+TEMPLATE ?=
 
-.PHONY: help setup test models eval lab-run serve predict score
+.PHONY: help setup test models eval lab-run serve predict score slides slides-check
 
 help:  ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed 's/:.*## /\t/'
 
-setup:  ## create .venv with numpy and scikit-learn (once per clone)
+setup:  ## create .venv with numpy, scikit-learn and python-pptx (once per clone)
 	uv venv --python 3.13 .venv
-	uv pip install --python .venv numpy scikit-learn
+	uv pip install --python .venv numpy scikit-learn python-pptx
 
 test:  ## run all unit tests
 	$(PY) -m unittest discover -s python -q
 	$(PY) -m unittest discover -s experiments -q
+	$(PY) -m unittest discover -s presentation -q
 
 models:  ## retrain coef-perf, coef-perf-cleanroom and coef-auto from snapshots/index.csv
-	$(PY) python/train.py --select "tuning=default perf=yes role=train" $(TRAIN) --out python/coef-perf.json
-	$(PY) python/train.py --select "tuning=clean-room perf=yes role=train" $(TRAIN) --out python/coef-perf-cleanroom.json
+	$(PY) python/train.py --select "node=sut-01,sut-02 tuning=default perf=yes role=train" $(TRAIN) --out python/coef-perf.json
+	$(PY) python/train.py --select "node=sut-01,sut-02 tuning=clean-room perf=yes role=train" $(TRAIN) --out python/coef-perf-cleanroom.json
 	$(PY) python/train.py --combine default=python/coef-perf.json clean-room=python/coef-perf-cleanroom.json \
 		--out python/coef-auto.json --register-hardware "$(CPU)" $(BOARD)
 
 eval:  ## score coef-auto.json on all test data against RAPL
-	$(PY) tools/lab_eval.py --coef python/coef-auto.json --select "role=test perf=yes" --truth rapl
+	$(PY) tools/lab_eval.py --coef python/coef-auto.json --select "node=sut-01,sut-02 role=test perf=yes" --truth rapl
 
 lab-run:  ## book, run JOBS, (DEPLOY=tag: build and deploy the model), fetch as NAME with ROLE
 	@test -n "$(NAME)" -a -n "$(ROLE)" -a -n "$(JOBS)" || { \
@@ -63,3 +66,9 @@ predict:  ## offline predictions for SNAPSHOT on NODE (needs `make serve`), pick
 
 score:  ## score predictions.csv against SNAPSHOT's truth.csv
 	$(PY) tools/score.py predictions.csv --truth snapshots/$(SNAPSHOT)/truth.csv
+
+slides:  ## build presentation/presentation.pptx on the TUM master; every number computed from the repo
+	$(PY) presentation/build.py $(if $(TEMPLATE),--template "$(TEMPLATE)")
+
+slides-check:  ## every number on the deck has a source, the talk fits 11-13 min, 20 backup questions
+	$(PY) presentation/check.py --list

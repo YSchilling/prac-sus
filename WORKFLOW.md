@@ -134,9 +134,9 @@ by editing `index.csv` (runbook, step 4).
 One file per tuning profile, then one file that picks between them at run time:
 
 ```sh
-python python/train.py --select "tuning=default perf=yes role=train" \
+python python/train.py --select "node=sut-01,sut-02 tuning=default perf=yes role=train" \
     --perf --disk --truth rapl --awake-scale dram=0.009 --holdout job --out python/coef-perf.json
-python python/train.py --select "tuning=clean-room perf=yes role=train" \
+python python/train.py --select "node=sut-01,sut-02 tuning=clean-room perf=yes role=train" \
     --perf --disk --truth rapl --awake-scale dram=0.009 --holdout job --out python/coef-perf-cleanroom.json
 python python/train.py --combine default=python/coef-perf.json \
     clean-room=python/coef-perf-cleanroom.json --out python/coef-auto.json \
@@ -152,7 +152,7 @@ to watch for a workload the model has not seen.
 ## 4. Evaluate
 
 ```sh
-python tools/lab_eval.py --coef python/coef-auto.json --select "role=test perf=yes" --truth rapl
+python tools/lab_eval.py --coef python/coef-auto.json --select "node=sut-01,sut-02 role=test perf=yes" --truth rapl
 ```
 
 MAE, MAPE and energy error per job and pooled, scored like the course's
