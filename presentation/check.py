@@ -32,7 +32,7 @@ IDENTIFIERS = [r"1 − e\^", r"\bsut-0\d\b", r"\bN?FR\d\b", r"\bXeon Silver \d+\
 TAG = re.compile(r"<[^>]*>")
 NOT_TEXT_KWARGS = {"number_format"}
 MAIN_SECONDS = (11 * 60, 13 * 60)
-MAIN_SLIDES = 15
+MAIN_SLIDES = 16
 
 
 def strip_identifiers(text):

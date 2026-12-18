@@ -29,7 +29,7 @@ COURSE = "Praktikum Sustainable Software"
 REPO = "github.com/YSchilling/prac-sus"
 THEMES = "tum,corporate-clean,minimal-white,academic-paper,tokyo-night"
 # Seconds per main slide, in order; check.py wants their sum within the talk's slot.
-TIMES = [20, 20, 50, 60, 75, 60, 50, 60, 50, 60, 50, 60, 60, 40, 10]
+TIMES = [20, 20, 45, 55, 65, 50, 55, 45, 55, 45, 55, 55, 45, 55, 35, 10]
 # Chart geometry (SVG user units), not slide text.
 CHART_W, CHART_H, PAD_L, PAD_B, PAD_T = 1000, 440, 40, 56, 40
 LABEL_W = 300
@@ -117,7 +117,8 @@ def hbar_chart(f, categories, keys, colors, unit=""):
     return '<div class="chartbox">' + "".join(out) + "</svg></div>"
 
 
-def line_chart(f, categories, series, unit=""):
+def line_chart(f, categories, series, unit="", marks=None):
+    """marks: {category index: label} drawn above the first series' point, e.g. the pitfall numbers."""
     vals = [[f.value(k) for k in keys] for _, keys in series]
     top = max(max(v) for v in vals) * 1.15
     plot_h = CHART_H - PAD_B - PAD_T
@@ -131,7 +132,9 @@ def line_chart(f, categories, series, unit=""):
         pts = [(left + c * step, CHART_H - PAD_B - plot_h * f.value(k) / top) for c, k in enumerate(keys)]
         out.append(f'<polyline class="s{s}" style="fill:none" stroke-width="4" points="'
                    + " ".join(f"{x:.1f},{y:.1f}" for x, y in pts) + '"/>')
-        for (x, y), k in zip(pts, keys):
+        for c, ((x, y), k) in enumerate(zip(pts, keys)):
+            if s == 0 and marks and c in marks:
+                out.append(f'<text class="mark" x="{x:.1f}" y="{y - 58:.1f}" text-anchor="middle">{esc(marks[c])}</text>')
             dy = -16 if s == 0 else 32
             out.append(f'<circle class="s{s}" data-value="{f.value(k)!r}" cx="{x:.1f}" cy="{y:.1f}" r="7"/>'
                        f'<text class="val" x="{x:.1f}" y="{y + dy:.1f}" text-anchor="middle">{esc(f[k])}{unit}</text>')
@@ -145,8 +148,8 @@ class Deck:
         self.main = []
         self.backup = []
 
-    def slide(self, title, body, seconds=None, question=None, notes="", kicker="", cover=False):
-        attrs = f' data-title="{html.escape(title)}"'
+    def slide(self, title, body, seconds=None, question=None, notes="", kicker="", cover=False, logo=True):
+        attrs = f' data-title="{html.escape(title)}"' + ("" if logo else " data-no-logo")
         if seconds is not None:
             attrs += f' data-seconds="{seconds}"'
             self.main.append(seconds)
@@ -169,7 +172,8 @@ class Deck:
                 '<link rel="stylesheet" id="theme-link" href="assets/themes/tum.css">\n'
                 '<link rel="stylesheet" href="assets/animations/animations.css">\n'
                 '<link rel="stylesheet" href="style.css">\n'
-                '</head>\n<body class="tpl-presenter-mode-reveal">\n<div class="deck">\n'
+                '</head>\n<body class="tpl-presenter-mode-reveal" data-logo="logo-ise.png" data-logo-position="top-right" '
+                'data-logo-size="64px" data-logo-alt="TUM ISE">\n<div class="deck">\n'
                 + "\n".join(self.slides)
                 + '\n<span class="slide-number deck-counter"></span>'  # one counter: runtime.js updates the first
                 '\n</div>\n<script src="assets/runtime.js"></script>\n</body>\n</html>\n')
@@ -266,8 +270,9 @@ def build(f):
     d.slide("Predicting server power from inside a VM",
             '<p class="lede mt-m">A linear power model for Kubernetes nodes, and what we got wrong on the way</p>'
             f'<div class="speaker"><div class="av"></div><div><b>{esc(AUTHORS)}</b>'
-            f'<span>{esc(COURSE)} · TUM School of CIT · {esc(v("date_presentation"))}</span></div></div>',
-            next(t), cover=True, notes=(
+            f'<span>{esc(COURSE)} · TUM School of CIT · {esc(v("date_presentation"))}</span></div></div>'
+            '<img class="cover-logo" src="logo-ise.png" alt="TUM ISE">',
+            next(t), cover=True, logo=False, notes=(
                 "We built a model that tells a Kubernetes node how many watts it draws, using only what a virtual "
                 "machine can see.\n\nThis talk is the story of how we got there, and mostly of what we got wrong on "
                 "the way: five pitfalls, each with the number that showed it."))
@@ -277,7 +282,7 @@ def build(f):
         f'<div class="agenda-row"><span class="num">→</span><span class="t">{esc(a)}</span>'
         f'<span class="d">{esc(b)}</span></div>' for a, b in [
             ("The question and our setup", "goal, lab, pipeline"),
-            ("The model", "four inputs, two zones"),
+            ("The model", "inputs, zones, training and testing"),
             ("The journey: five pitfalls", "inputs, labels, idle, tuning, hardware"),
             ("In the cluster", "online, per pod"),
             ("Results and learnings", "test data, blind test")]) + "</div>",
@@ -320,20 +325,45 @@ def build(f):
                 "If asked about the VM: CPU share and disk busy time come from node-exporter in any VM; cache misses "
                 "and cycles need a virtual PMU, which the course confirmed."))
 
+    # ---------------------------------------------------------------- training and testing
+    d.slide("Training and testing",
+            '<p class="lead">Fitted on RAPL labels; scored only on data it never saw</p>'
+            '<div class="grid g3 mt-s">' + "".join(
+                f'<div class="card kpi"><p class="eyebrow">{esc(a)}</p><div class="big">{esc(b)}</div>'
+                f'<p class="dim">{esc(c)}</p></div>' for a, b, c in [
+                    ("Train", v("steps_train"), "ten-second steps, both machines"),
+                    ("Test", v("steps_test"), "held out, scored at every change"),
+                    ("Locked", v("steps_locked"), "blind workloads, scored once")])
+            + '</div><div class="grid g2 mt-m">' + "".join(
+                f'<div class="card kpi"><p class="eyebrow">{esc(a)}</p><div class="big">{esc(b)}</div>'
+                f'<p class="dim">{esc(c)}</p></div>' for a, b, c in [
+                    ("Training", f"{v('train_seconds')} s", f"per coefficient file (limit {v('req_training_h')} h)"),
+                    ("Inference", f"{v('latency_median_ms')} ms", f"per step (limit {v('req_latency_ms')} ms)")])
+            + "</div>",
+            next(t), notes=(
+                "Every lab job has a role in our registry: training, test or locked. We fit only on training data, "
+                "score every change on test data, and looked at the locked, blind workloads once.\n\nEvery fit also "
+                "prints its error with each workload left out in turn: that is the number for a workload the model "
+                f"has never seen.\n\nTraining takes {v('train_seconds')} s per coefficient file and reproduces the "
+                f"committed files {v('train_reproduces')}. One online step takes {v('latency_median_ms')} ms median, "
+                f"{v('latency_max_ms')} ms worst, measured on a laptop against a served snapshot."))
+
     # ---------------------------------------------------------------- the journey
     versions = factsmod.lineage()
     per_day = {}
     for i, (_, day, _) in enumerate(versions):
         per_day[day] = i  # the last version of each day
     idx = list(per_day.values())
+    labels = [v(f"v{i}_label") for i in idx]
     d.slide("Our journey in one chart",
             f'<p class="lead">Mean absolute error of every model version, replayed on the same '
             f'{esc(v("test_steps"))} test steps</p>'
-            + line_chart(f, [v(f"v{i}_label") for i in idx],
-                         [("Package MAE (W)", [f"v{i}_package_mae" for i in idx]),
-                          ("DRAM MAE (W)", [f"v{i}_dram_mae" for i in idx])])
-            + f'<p class="dim mt-s">① {esc(v("v6_label"))} cache misses · ② {esc(v("v7_label"))} RAPL labels · '
-            f'③ ④ {esc(v("v8_label"))} disk input, tuning profiles · ⑤ new hardware</p>',
+            + line_chart(f, labels, [("Package MAE (W)", [f"v{i}_package_mae" for i in idx]),
+                                     ("DRAM MAE (W)", [f"v{i}_dram_mae" for i in idx])],
+                         marks={labels.index(v("v6_label")): "①", labels.index(v("v7_label")): "②",
+                                labels.index(v("v8_label")): "③ ④"})
+            + '<p class="dim mt-s">① cache misses · ② RAPL labels · ③ disk input · ④ tuning profiles · '
+            "⑤ new hardware, after the lab</p>",
             next(t), notes=(
                 f"Every version of the model we ever committed, {v('model_versions')} of them, replayed on today's "
                 f"test set: {v('test_steps')} ten-second steps the models never trained on, scored against RAPL. "
@@ -406,27 +436,6 @@ def build(f):
                 f"reach {v('cycles_default_low')} on default, that is why we average; idle steps do not count, so "
                 "idle cannot flip the profile; after a change the new profile wins once it holds the window."))
 
-    # ---------------------------------------------------------------- online
-    steps = sampling_steps(f)
-    d.slide("Online in the cluster",
-            '<p class="lead">A DaemonSet with /metrics; coefficients picked by CPU model and board</p><div class="split">'
-            + points([f"One step: {v('latency_median_ms')} ms (limit {v('req_latency_ms')} ms)",
-                      "!Per pod: its CPU share of the active watts",
-                      f"Against Kepler per pod: {v('pod_pkg_mae')} W package, {v('pod_dram_mae')} W DRAM",
-                      "Same coefficients at every sampling step"], small=True)
-            + line_chart(f, [f"{v(k)} s" for k in steps],
-                         [("Package MAE (W)", [k.replace("_step", "_pkg") for k in steps]),
-                          ("DRAM MAE (W)", [k.replace("_step", "_dram") for k in steps])])
-            + "</div>",
-            next(t), notes=(
-                "The model runs as a DaemonSet with a metrics endpoint that Prometheus scrapes, and picks its "
-                "coefficients from the CPU model and board.\n\nYorick's pod split hands each pod its CPU share of the "
-                f"active watts and never more than the node has (steps above it: {v('pod_over_before')} before, "
-                f"{v('pod_over_after')} after). Against Kepler's own per-pod numbers the error is "
-                f"{v('pod_pkg_mae')} W per pod; there is no independent per-pod truth.\n\nLatency: "
-                f"{v('latency_median_ms')} ms median, {v('latency_max_ms')} ms worst, measured on a laptop against a "
-                "served snapshot, mostly Prometheus queries."))
-
     # ---------------------------------------------------------------- pitfall 5
     d.slide("⑤ A model does not travel",
             f'<p class="lead">Package MAE on two machines outside the lab; only the laptop has '
@@ -445,6 +454,27 @@ def build(f):
                 f"workload come close to all the data: {v('cal_def_10_refit_pkg')} W against "
                 f"{v('cal_def_all_refit_pkg')} W.\n\nIf asked: the laptop is a hybrid CPU without a DRAM domain, so "
                 "package only; unknown hardware gets a fallback model and a warning in the log."))
+
+    # ---------------------------------------------------------------- online
+    steps = sampling_steps(f)
+    d.slide("Online in the cluster",
+            '<p class="lead">A DaemonSet with /metrics; coefficients picked by CPU model and board</p><div class="split">'
+            + points(["!Per pod: its CPU share of the active watts",
+                      "Never more than the node has",
+                      f"Against Kepler per pod: {v('pod_pkg_mae')} W package, {v('pod_dram_mae')} W DRAM",
+                      "Same coefficients at every sampling step"], small=True)
+            + line_chart(f, [f"{v(k)} s" for k in steps],
+                         [("Package MAE (W)", [k.replace("_step", "_pkg") for k in steps]),
+                          ("DRAM MAE (W)", [k.replace("_step", "_dram") for k in steps])])
+            + "</div>",
+            next(t), notes=(
+                "The model runs as a DaemonSet with a metrics endpoint that Prometheus scrapes, and picks its "
+                "coefficients from the CPU model and board.\n\nYorick's pod split hands each pod its CPU share of the "
+                f"active watts and never more than the node has (steps above it: {v('pod_over_before')} before, "
+                f"{v('pod_over_after')} after). Against Kepler's own per-pod numbers the error is "
+                f"{v('pod_pkg_mae')} W per pod; there is no independent per-pod truth.\n\nLatency: "
+                f"{v('latency_median_ms')} ms median, {v('latency_max_ms')} ms worst, measured on a laptop against a "
+                "served snapshot, mostly Prometheus queries."))
 
     # ---------------------------------------------------------------- where we stand
     d.slide("Where we stand",
@@ -478,11 +508,10 @@ def build(f):
                 ("Keep test data untouched", "Every job has a role; blind data is scored once"),
                 ("Measure on the machine you predict", "Models do not transfer; a little calibration data does"),
                 ("Automate every step", "A lab run, a retrain and this deck are one command each")])
-            + f'</div><p class="lede mt-l">Next: new hardware on {esc(v("date_new_hardware"))}, the competition, the '
-            f'report on {esc(v("date_report"))}</p>',
+            + "</div>",
             next(t), notes=(
-                "Four learnings, each paid for with a pitfall.\n\nAnd what comes next: the slot on new hardware, the "
-                f"competition, and the report.\n\nFor us: {v('unit_tests')} unit tests; make models reproduces every "
+                "Four learnings, each paid for with a pitfall.\n\nWhat comes next, if asked: the slot on new hardware "
+                f"on {v('date_new_hardware')}, the competition, and the report on {v('date_report')}.\n\nFor us: {v('unit_tests')} unit tests; make models reproduces every "
                 "coefficient file byte for byte; make slides builds this deck from the repository."))
 
     # ---------------------------------------------------------------- questions

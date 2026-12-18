@@ -304,3 +304,8 @@
 .tpl-presenter-mode-reveal .mgrid .w.z0{color:var(--accent)}
 .tpl-presenter-mode-reveal .mgrid .w.z1{color:var(--accent-2)}
 .tpl-presenter-mode-reveal .mgrid .w.none{color:var(--text-3);font-weight:400}
+.tpl-presenter-mode-reveal .chart text.mark{fill:var(--accent);font-size:34px;font-weight:800}
+.tpl-presenter-mode-reveal .kpi .big{font-size:64px}
+.tpl-presenter-mode-reveal .kpi .eyebrow{font-size:18px}
+.tpl-presenter-mode-reveal .kpi .dim{font-size:21px;margin-top:6px}
+.tpl-presenter-mode-reveal .cover-logo{position:absolute;right:96px;bottom:110px;height:150px;image-rendering:auto}
