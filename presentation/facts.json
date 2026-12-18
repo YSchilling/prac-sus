@@ -262,13 +262,13 @@
   },
   "latency_max_ms": {
    "source": "presentation/facts.py latency(): fetch + predict per step on a served snapshot, this laptop",
-   "text": "16",
-   "value": 16.221173049416393
+   "text": "15",
+   "value": 15.46300802147016
   },
   "latency_median_ms": {
    "source": "presentation/facts.py latency(): fetch + predict per step on a served snapshot, this laptop",
    "text": "15",
-   "value": 14.500796532956883
+   "value": 14.744848012924194
   },
   "node_sut_01_dram_energy": {
    "source": "python/coef-auto.json on node=sut-01,sut-02 role=test perf=yes tuning=default against RAPL (tools/lab_eval.py)",
@@ -362,8 +362,8 @@
   },
   "train_seconds": {
    "source": "python/train.py for coef-perf.json as in make models, timed on this laptop",
-   "text": "5",
-   "value": 4.80002450599568
+   "text": "6",
+   "value": 6.006867546995636
   },
   "tuning_full_cleanroom": {
    "source": "truth-rapl.csv, cpu-bound phase level100, node=sut-01,sut-02 perf=yes (median)",
@@ -656,5 +656,5 @@
    "value": 1.8338752329347738
   }
  },
- "lab_inputs": "a77c0a08470a60c4b779183b54d42195ec51987c242bf198c0ec95d509ceb11a"
+ "lab_inputs": "5eff7ba4084716edc39db727bca8930e713defccfe0c59c124d337986eced420"
 }

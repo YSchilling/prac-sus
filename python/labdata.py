@@ -136,24 +136,32 @@ def serve(snapshots, timeout=120):
     """{snapshot: prometheus_url} with tools/prom.sh serving each snapshot on a
     free port; every server is stopped on exit."""
     procs, urls = [], {}
+
+    def wait(snap, url, deadline, limit):
+        while True:
+            try:
+                with urllib.request.urlopen(url + "/-/ready", timeout=2):
+                    return
+            except OSError:
+                if time.time() > deadline:
+                    raise RuntimeError(f"Prometheus for {snap} not ready after {limit} s, see snapshots/{snap}/.prom.log")
+                time.sleep(1)
+
     try:
-        for snap in dict.fromkeys(snapshots):
+        for i, snap in enumerate(dict.fromkeys(snapshots)):
             port = _free_port()
             log = open(os.path.join(SNAPSHOTS, snap, ".prom.log"), "w")
             procs.append(subprocess.Popen([os.path.join(ROOT, "tools", "prom.sh"), os.path.join(SNAPSHOTS, snap)],
                                           env={**os.environ, "PORT": str(port)}, stdout=log, stderr=subprocess.STDOUT,
                                           start_new_session=True))
             urls[snap] = f"http://127.0.0.1:{port}"
+            if i == 0:
+                # In a fresh clone tools/prom.sh first downloads Prometheus; let one server do that
+                # before the others start, or each of them downloads it at once.
+                wait(snap, urls[snap], time.time() + 600, 600)
         deadline = time.time() + timeout
         for snap, url in urls.items():
-            while True:
-                try:
-                    with urllib.request.urlopen(url + "/-/ready", timeout=2):
-                        break
-                except OSError:
-                    if time.time() > deadline:
-                        raise RuntimeError(f"Prometheus for {snap} not ready after {timeout} s, see snapshots/{snap}/.prom.log")
-                    time.sleep(1)
+            wait(snap, url, deadline, timeout)
         yield urls
     finally:
         for p in procs:
